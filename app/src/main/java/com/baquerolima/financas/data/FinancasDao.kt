@@ -1,0 +1,24 @@
+package com.baquerolima.financas.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface FinancasDao {
+    @Query("SELECT * FROM lancamentos ORDER BY data DESC, id DESC")
+    fun observarLancamentos(): Flow<List<LancamentoEntity>>
+
+    @Query("SELECT * FROM contas WHERE ativa = 1 ORDER BY tipo, nome")
+    fun observarContas(): Flow<List<ContaEntity>>
+
+    @Query("SELECT COUNT(*) FROM contas")
+    suspend fun contarContas(): Int
+
+    @Insert
+    suspend fun inserirContas(contas: List<ContaEntity>)
+
+    @Insert
+    suspend fun inserirLancamento(lancamento: LancamentoEntity): Long
+}

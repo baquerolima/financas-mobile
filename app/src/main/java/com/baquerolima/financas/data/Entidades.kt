@@ -1,0 +1,54 @@
+package com.baquerolima.financas.data
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.baquerolima.financas.domain.Escopo
+import com.baquerolima.financas.domain.Natureza
+import com.baquerolima.financas.domain.TipoConta
+import java.time.LocalDate
+
+@Entity(tableName = "contas")
+data class ContaEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nome: String,
+    val tipo: TipoConta,
+    val ativa: Boolean = true,
+)
+
+/** Categoria com subcategorias: uma subcategoria aponta para a categoria pai. */
+@Entity(
+    tableName = "categorias",
+    foreignKeys = [ForeignKey(entity = CategoriaEntity::class, parentColumns = ["id"], childColumns = ["paiId"])],
+    indices = [Index("paiId")],
+)
+data class CategoriaEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nome: String,
+    val paiId: Long? = null,
+)
+
+@Entity(
+    tableName = "lancamentos",
+    foreignKeys = [
+        ForeignKey(entity = ContaEntity::class, parentColumns = ["id"], childColumns = ["contaDebitoId"]),
+        ForeignKey(entity = ContaEntity::class, parentColumns = ["id"], childColumns = ["contaCreditoId"]),
+        ForeignKey(entity = CategoriaEntity::class, parentColumns = ["id"], childColumns = ["categoriaId"]),
+    ],
+    indices = [Index("contaDebitoId"), Index("contaCreditoId"), Index("categoriaId"), Index("competencia")],
+)
+data class LancamentoEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val data: LocalDate,
+    val descricao: String,
+    val valorCentavos: Long,
+    val contaDebitoId: Long,
+    val contaCreditoId: Long,
+    val categoriaId: Long?,
+    val natureza: Natureza,
+    /** AAAAMM, ver [com.baquerolima.financas.domain.Competencia]. */
+    val competencia: Int,
+    val recorrente: Boolean,
+    val escopo: Escopo,
+)
