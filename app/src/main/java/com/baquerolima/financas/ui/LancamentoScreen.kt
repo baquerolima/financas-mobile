@@ -1,0 +1,370 @@
+package com.baquerolima.financas.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.baquerolima.financas.FinancasApp
+import com.baquerolima.financas.data.ContaEntity
+import com.baquerolima.financas.domain.Campo
+import com.baquerolima.financas.domain.Escopo
+import com.baquerolima.financas.domain.Natureza
+import com.baquerolima.financas.domain.TipoConta
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+private val formatoData = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
+fun Natureza.rotulo() = when (this) {
+    Natureza.RENDA -> "Renda"
+    Natureza.DESPESA -> "Despesa"
+    Natureza.INVESTIMENTO -> "Investimento"
+    Natureza.TRANSFERENCIA -> "Transferência"
+}
+
+fun TipoConta.rotulo() = when (this) {
+    TipoConta.ATIVO -> "Ativo"
+    TipoConta.PASSIVO -> "Passivo"
+    TipoConta.RECEITA -> "Receita"
+    TipoConta.DESPESA -> "Despesa"
+    TipoConta.PATRIMONIO_LIQUIDO -> "Patrimônio líquido"
+}
+
+private const val NOVO = -1L
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
+    val app = LocalContext.current.applicationContext as FinancasApp
+    val vm: LancamentoViewModel =
+        viewModel(factory = viewModelFactory { initializer { LancamentoViewModel(app.repositorio) } })
+    val f by vm.form.collectAsStateWithLifecycle()
+    val contas by vm.contas.collectAsStateWithLifecycle()
+    val categorias by vm.categorias.collectAsStateWithLifecycle()
+
+    LaunchedEffect(f.salvo) { if (f.salvo) onSalvo() }
+
+    var escolhendoData by rememberSaveable { mutableStateOf(false) }
+    var novaContaLado by rememberSaveable { mutableStateOf<LadoConta?>(null) }
+    var novaCategoria by rememberSaveable { mutableStateOf(false) }
+    var novaSubcategoria by rememberSaveable { mutableStateOf(false) }
+
+    val raizes = categorias.filter { it.paiId == null }
+    val subs = categorias.filter { it.paiId != null && it.paiId == f.categoriaId }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Novo lançamento") },
+                navigationIcon = { IconButton(onClick = onVoltar) { Text("←", style = MaterialTheme.typography.titleLarge) } },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .padding(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                value = f.valor,
+                onValueChange = vm::valor,
+                label = { Text("Valor (R$)") },
+                placeholder = { Text("0,00") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                isError = Campo.VALOR in f.erros,
+                supportingText = f.erros[Campo.VALOR]?.let { { Text(it) } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Titulo("Natureza")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Natureza.entries.forEach { n ->
+                    FilterChip(selected = f.natureza == n, onClick = { vm.natureza(n) }, label = { Text(n.rotulo()) })
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CampoClicavel(
+                    rotulo = "Data",
+                    valor = f.data.format(formatoData),
+                    onClick = { escolhendoData = true },
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = f.competencia,
+                    onValueChange = vm::competencia,
+                    label = { Text("Competência") },
+                    placeholder = { Text("MM/AAAA") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = Campo.COMPETENCIA in f.erros,
+                    supportingText = f.erros[Campo.COMPETENCIA]?.let { { Text(it) } },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            OutlinedTextField(
+                value = f.descricao,
+                onValueChange = vm::descricao,
+                label = { Text("Descrição (opcional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Seletor(
+                rotulo = "Categoria",
+                opcoes = raizes.map { it.id to it.nome } + (NOVO to "+ Nova categoria…"),
+                selecionado = f.categoriaId,
+                onEscolher = { if (it == NOVO) novaCategoria = true else vm.categoria(it) },
+                erro = f.erros[Campo.CATEGORIA],
+            )
+            if (f.categoriaId != null) {
+                Seletor(
+                    rotulo = "Subcategoria (opcional)",
+                    opcoes = listOf(0L to "Nenhuma") + subs.map { it.id to it.nome } + (NOVO to "+ Nova subcategoria…"),
+                    selecionado = f.subcategoriaId ?: 0L,
+                    onEscolher = {
+                        when (it) {
+                            NOVO -> novaSubcategoria = true
+                            0L -> vm.subcategoria(null)
+                            else -> vm.subcategoria(it)
+                        }
+                    },
+                )
+            }
+
+            HorizontalDivider()
+            Titulo("Contas")
+            SeletorConta(
+                rotulo = "Débito (para onde vai)",
+                contas = contas,
+                selecionado = f.contaDebitoId,
+                onEscolher = { if (it == NOVO) novaContaLado = LadoConta.DEBITO else vm.conta(LadoConta.DEBITO, it) },
+                erro = f.erros[Campo.CONTA_DEBITO],
+            )
+            SeletorConta(
+                rotulo = "Crédito (de onde sai)",
+                contas = contas,
+                selecionado = f.contaCreditoId,
+                onEscolher = { if (it == NOVO) novaContaLado = LadoConta.CREDITO else vm.conta(LadoConta.CREDITO, it) },
+                erro = f.erros[Campo.CONTA_CREDITO],
+            )
+
+            HorizontalDivider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Recorrente", modifier = Modifier.weight(1f))
+                Switch(checked = f.recorrente, onCheckedChange = vm::recorrente)
+            }
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                Escopo.entries.forEachIndexed { i, e ->
+                    SegmentedButton(
+                        selected = f.escopo == e,
+                        onClick = { vm.escopo(e) },
+                        shape = SegmentedButtonDefaults.itemShape(i, Escopo.entries.size),
+                        label = { Text(if (e == Escopo.PESSOAL) "Pessoal" else "Família") },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Button(onClick = vm::salvar, enabled = !f.salvando, modifier = Modifier.fillMaxWidth()) {
+                Text("Salvar")
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    if (escolhendoData) {
+        val estado = rememberDatePickerState(
+            initialSelectedDateMillis = f.data.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { escolhendoData = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    estado.selectedDateMillis?.let {
+                        vm.data(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    escolhendoData = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { escolhendoData = false }) { Text("Cancelar") } },
+        ) { DatePicker(state = estado) }
+    }
+
+    novaContaLado?.let { lado ->
+        NovaContaDialog(
+            onCancelar = { novaContaLado = null },
+            onCriar = { nome, tipo -> vm.criarConta(lado, nome, tipo); novaContaLado = null },
+        )
+    }
+    if (novaCategoria) {
+        NomeDialog("Nova categoria", onCancelar = { novaCategoria = false }) {
+            vm.criarCategoria(it); novaCategoria = false
+        }
+    }
+    if (novaSubcategoria) {
+        NomeDialog("Nova subcategoria", onCancelar = { novaSubcategoria = false }) {
+            vm.criarSubcategoria(it); novaSubcategoria = false
+        }
+    }
+}
+
+@Composable
+private fun Titulo(texto: String) =
+    Text(texto, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+/** Campo que parece um texto, mas abre algo ao tocar (ex.: seletor de data). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CampoClicavel(rotulo: String, valor: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // ExposedDropdownMenuBox dá o comportamento de "campo tocável" sem precisar de um menu.
+    ExposedDropdownMenuBox(expanded = false, onExpandedChange = { onClick() }, modifier = modifier) {
+        OutlinedTextField(
+            value = valor,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(rotulo) },
+            singleLine = true,
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Seletor(
+    rotulo: String,
+    opcoes: List<Pair<Long, String>>,
+    selecionado: Long?,
+    onEscolher: (Long) -> Unit,
+    erro: String? = null,
+) {
+    var aberto by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = aberto, onExpandedChange = { aberto = it }) {
+        OutlinedTextField(
+            value = opcoes.firstOrNull { it.first == selecionado }?.second.orEmpty(),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(rotulo) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = aberto) },
+            isError = erro != null,
+            supportingText = erro?.let { { Text(it) } },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+            opcoes.forEach { (id, nome) ->
+                DropdownMenuItem(text = { Text(nome) }, onClick = { onEscolher(id); aberto = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeletorConta(
+    rotulo: String,
+    contas: List<ContaEntity>,
+    selecionado: Long?,
+    onEscolher: (Long) -> Unit,
+    erro: String?,
+) = Seletor(
+    rotulo = rotulo,
+    opcoes = contas.map { it.id to "${it.nome} · ${it.tipo.rotulo()}" } + (NOVO to "+ Nova conta…"),
+    selecionado = selecionado,
+    onEscolher = onEscolher,
+    erro = erro,
+)
+
+@Composable
+private fun NomeDialog(titulo: String, onCancelar: () -> Unit, onCriar: (String) -> Unit) {
+    var nome by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text(titulo) },
+        text = {
+            OutlinedTextField(value = nome, onValueChange = { nome = it }, label = { Text("Nome") }, singleLine = true)
+        },
+        confirmButton = { TextButton(onClick = { onCriar(nome) }, enabled = nome.isNotBlank()) { Text("Criar") } },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun NovaContaDialog(onCancelar: () -> Unit, onCriar: (String, TipoConta) -> Unit) {
+    var nome by rememberSaveable { mutableStateOf("") }
+    var tipo by rememberSaveable { mutableStateOf(TipoConta.ATIVO) }
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("Nova conta") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = nome, onValueChange = { nome = it }, label = { Text("Nome") }, singleLine = true)
+                Text("Tipo (cartão de crédito é Passivo)", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TipoConta.entries.forEach { t ->
+                        FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text(t.rotulo()) })
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onCriar(nome, tipo) }, enabled = nome.isNotBlank()) { Text("Criar") } },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+    )
+}

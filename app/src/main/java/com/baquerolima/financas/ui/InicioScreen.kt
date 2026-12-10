@@ -1,19 +1,27 @@
 package com.baquerolima.financas.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -24,15 +32,27 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.formatarCentavos
+import java.time.format.DateTimeFormatter
+
+private val formatoData = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InicioScreen() {
+fun InicioScreen(onNovoLancamento: () -> Unit, avisoSalvo: Int = 0) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: InicioViewModel = viewModel(factory = viewModelFactory { initializer { InicioViewModel(app.repositorio) } })
     val estado by vm.estado.collectAsStateWithLifecycle()
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Finanças") }) }) { padding ->
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(avisoSalvo) { if (avisoSalvo > 0) snackbar.showSnackbar("Lançamento salvo") }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Finanças") }) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(onClick = onNovoLancamento) { Text("+ Lançamento") }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding)) {
             item {
                 Text(
@@ -55,7 +75,7 @@ fun InicioScreen() {
                 Text("Lançamentos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                 if (estado.lancamentos.isEmpty()) {
                     Text(
-                        "Nenhum lançamento ainda. A tela de cadastro é o próximo passo.",
+                        "Nenhum lançamento ainda. Toque em + Lançamento para cadastrar.",
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -65,10 +85,17 @@ fun InicioScreen() {
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("${l.data} · ${l.descricao} · ${Competencia(l.competencia)}")
+                    Column(Modifier.weight(1f)) {
+                        Text(l.descricao.ifBlank { l.natureza.rotulo() })
+                        Text(
+                            "${l.data.format(formatoData)} · comp. ${Competencia(l.competencia)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     Text(formatarCentavos(l.valorCentavos))
                 }
             }
+            item { Spacer(Modifier.height(88.dp)) } // espaço para o botão flutuante não cobrir o último item
         }
     }
 }

@@ -1,23 +1,68 @@
 package com.baquerolima.financas.data
 
+import com.baquerolima.financas.domain.NovoLancamento
 import com.baquerolima.financas.domain.TipoConta
 
 class Repositorio(private val dao: FinancasDao) {
     val lancamentos = dao.observarLancamentos()
     val contas = dao.observarContas()
+    val categorias = dao.observarCategorias()
 
     /** Na primeira abertura cria um plano de contas mínimo, para já ter onde lançar. */
     suspend fun garantirContasIniciais() {
-        if (dao.contarContas() > 0) return
-        dao.inserirContas(
-            listOf(
-                ContaEntity(nome = "Conta corrente", tipo = TipoConta.ATIVO),
-                ContaEntity(nome = "Carteira", tipo = TipoConta.ATIVO),
-                ContaEntity(nome = "Cartão de crédito", tipo = TipoConta.PASSIVO),
-                ContaEntity(nome = "Salário", tipo = TipoConta.RECEITA),
-                ContaEntity(nome = "Despesas gerais", tipo = TipoConta.DESPESA),
-                ContaEntity(nome = "Saldo inicial", tipo = TipoConta.PATRIMONIO_LIQUIDO),
-            ),
+        if (dao.contarContas() == 0) {
+            dao.inserirContas(
+                listOf(
+                    ContaEntity(nome = "Conta corrente", tipo = TipoConta.ATIVO),
+                    ContaEntity(nome = "Carteira", tipo = TipoConta.ATIVO),
+                    ContaEntity(nome = "Investimentos", tipo = TipoConta.ATIVO),
+                    ContaEntity(nome = "Cartão de crédito", tipo = TipoConta.PASSIVO),
+                    ContaEntity(nome = "Salário", tipo = TipoConta.RECEITA),
+                    ContaEntity(nome = "Despesas gerais", tipo = TipoConta.DESPESA),
+                    ContaEntity(nome = "Saldo inicial", tipo = TipoConta.PATRIMONIO_LIQUIDO),
+                ),
+            )
+        }
+        if (dao.contarCategorias() == 0) {
+            for ((categoria, subs) in CATEGORIAS_INICIAIS) {
+                val paiId = dao.inserirCategoria(CategoriaEntity(nome = categoria))
+                subs.forEach { dao.inserirCategoria(CategoriaEntity(nome = it, paiId = paiId)) }
+            }
+        }
+    }
+
+    suspend fun criarConta(nome: String, tipo: TipoConta): Long =
+        dao.inserirConta(ContaEntity(nome = nome.trim(), tipo = tipo))
+
+    suspend fun criarCategoria(nome: String, paiId: Long?): Long =
+        dao.inserirCategoria(CategoriaEntity(nome = nome.trim(), paiId = paiId))
+
+    suspend fun salvar(l: NovoLancamento): Long = dao.inserirLancamento(
+        LancamentoEntity(
+            data = l.data,
+            descricao = l.descricao,
+            valorCentavos = l.valorCentavos,
+            contaDebitoId = l.contaDebitoId,
+            contaCreditoId = l.contaCreditoId,
+            categoriaId = l.categoriaId,
+            natureza = l.natureza,
+            competencia = l.competencia.aaaamm,
+            recorrente = l.recorrente,
+            escopo = l.escopo,
+        ),
+    )
+
+    private companion object {
+        /** Ponto de partida; dá para criar outras direto na tela de cadastro. */
+        val CATEGORIAS_INICIAIS = listOf(
+            "Moradia" to listOf("Aluguel", "Condomínio", "Energia", "Água", "Internet"),
+            "Alimentação" to listOf("Mercado", "Restaurante", "Delivery"),
+            "Transporte" to listOf("Combustível", "Aplicativo", "Manutenção"),
+            "Saúde" to listOf("Plano de saúde", "Farmácia", "Consultas"),
+            "Educação" to listOf("Escola", "Cursos"),
+            "Lazer" to listOf("Viagens", "Assinaturas"),
+            "Renda" to listOf("Salário", "Outras rendas"),
+            "Investimentos" to listOf("Aportes", "Resgates"),
         )
     }
 }
