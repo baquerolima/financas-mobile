@@ -1,0 +1,33 @@
+package com.baquerolima.financas.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ContabilidadeTest {
+    private val corrente = 1L
+    private val cartao = 2L
+    private val salario = 3L
+    private val mercado = 4L
+
+    private val movimentos = listOf(
+        Movimento(contaDebitoId = corrente, contaCreditoId = salario, valorCentavos = 1_000_000), // recebe salário
+        Movimento(contaDebitoId = mercado, contaCreditoId = cartao, valorCentavos = 45_090),      // compra no cartão
+        Movimento(contaDebitoId = cartao, contaCreditoId = corrente, valorCentavos = 45_090),     // paga a fatura
+    )
+
+    @Test fun saldoDeAtivo() = assertEquals(954_910L, saldoCentavos(corrente, TipoConta.ATIVO, movimentos))
+    @Test fun cartaoQuitadoZera() = assertEquals(0L, saldoCentavos(cartao, TipoConta.PASSIVO, movimentos))
+    @Test fun receitaCresceComCredito() = assertEquals(1_000_000L, saldoCentavos(salario, TipoConta.RECEITA, movimentos))
+    @Test fun despesaCresceComDebito() = assertEquals(45_090L, saldoCentavos(mercado, TipoConta.DESPESA, movimentos))
+
+    @Test fun competenciaIdaEVolta() {
+        val c = Competencia.parse("03/2027")
+        assertEquals(202703, c.aaaamm)
+        assertEquals("03/2027", c.toString())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun competenciaMesInvalido() { Competencia.de(13, 2026) }
+
+    @Test fun formataReal() = assertEquals("R$ 1.234,56", formatarCentavos(123_456).replace(' ', ' '))
+}
