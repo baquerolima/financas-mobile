@@ -1,0 +1,154 @@
+package com.baquerolima.financas.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.baquerolima.financas.data.CategoriaEntity
+import com.baquerolima.financas.data.ContaEntity
+import com.baquerolima.financas.data.Repositorio
+import com.baquerolima.financas.domain.Campo
+import com.baquerolima.financas.domain.DadosFormulario
+import com.baquerolima.financas.domain.Escopo
+import com.baquerolima.financas.domain.Natureza
+import com.baquerolima.financas.domain.ResultadoValidacao
+import com.baquerolima.financas.domain.TipoConta
+import com.baquerolima.financas.domain.competenciaDe
+import com.baquerolima.financas.domain.tiposSugeridos
+import com.baquerolima.financas.domain.validar
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+data class FormularioEstado(
+    val valor: String = "",
+    val data: LocalDate = LocalDate.now(),
+    val descricao: String = "",
+    val natureza: Natureza = Natureza.DESPESA,
+    val contaDebitoId: Long? = null,
+    val contaCreditoId: Long? = null,
+    val categoriaId: Long? = null,
+    val subcategoriaId: Long? = null,
+    val competencia: String = competenciaDe(LocalDate.now()).toString(),
+    /** Depois que o usuário mexe na competência, mudar a data não a altera mais. */
+    val competenciaEditada: Boolean = false,
+    val recorrente: Boolean = false,
+    val escopo: Escopo = Escopo.PESSOAL,
+    val erros: Map<Campo, String> = emptyMap(),
+    val salvando: Boolean = false,
+    val salvo: Boolean = false,
+)
+
+enum class LadoConta { DEBITO, CREDITO }
+
+class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
+    private val _form = MutableStateFlow(FormularioEstado())
+    val form: StateFlow<FormularioEstado> = _form.asStateFlow()
+
+    val contas: StateFlow<List<ContaEntity>> =
+        repositorio.contas.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val categorias: StateFlow<List<CategoriaEntity>> =
+        repositorio.categorias.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        viewModelScope.launch {
+            repositorio.garantirContasIniciais()
+            // Assim que as contas chegam, pré-seleciona as sugeridas para a natureza padrão.
+            val lista = contas.first { it.isNotEmpty() }
+            _form.update { sugerirContas(it, lista) }
+        }
+    }
+
+    private fun alterar(campo: Campo? = null, f: (FormularioEstado) -> FormularioEstado) =
+        _form.update { atual -> f(atual).let { if (campo != null) it.copy(erros = it.erros - campo) else it } }
+
+    fun valor(v: String) = alterar(Campo.VALOR) { it.copy(valor = v) }
+    fun descricao(v: String) = alterar { it.copy(descricao = v) }
+    fun recorrente(v: Boolean) = alterar { it.copy(recorrente = v) }
+    fun escopo(v: Escopo) = alterar { it.copy(escopo = v) }
+
+    fun data(v: LocalDate) = alterar {
+        if (it.competenciaEditada) it.copy(data = v)
+        else it.copy(data = v, competencia = competenciaDe(v).toString(), erros = it.erros - Campo.COMPETENCIA)
+    }
+
+    fun competencia(v: String) = alterar(Campo.COMPETENCIA) { it.copy(competencia = v, competenciaEditada = true) }
+
+    fun natureza(v: Natureza) = alterar(Campo.NATUREZA) {
+        sugerirContas(it.copy(natureza = v), contas.value).copy(erros = it.erros - Campo.CATEGORIA)
+    }
+
+    fun conta(lado: LadoConta, id: Long) = when (lado) {
+        LadoConta.DEBITO -> alterar(Campo.CONTA_DEBITO) { it.copy(contaDebitoId = id) }
+        LadoConta.CREDITO -> alterar(Campo.CONTA_CREDITO) { it.copy(contaCreditoId = id) }
+    }
+
+    fun categoria(id: Long) = alterar(Campo.CATEGORIA) {
+        if (it.categoriaId == id) it else it.copy(categoriaId = id, subcategoriaId = null)
+    }
+
+    fun subcategoria(id: Long?) = alterar { it.copy(subcategoriaId = id) }
+
+    fun criarConta(lado: LadoConta, nome: String, tipo: TipoConta) {
+        if (nome.isBlank()) return
+        viewModelScope.launch { conta(lado, repositorio.criarConta(nome, tipo)) }
+    }
+
+    fun criarCategoria(nome: String) {
+        if (nome.isBlank()) return
+        viewModelScope.launch { categoria(repositorio.criarCategoria(nome, paiId = null)) }
+    }
+
+    fun criarSubcategoria(nome: String) {
+        val pai = _form.value.categoriaId ?: return
+        if (nome.isBlank()) return
+        viewModelScope.launch { subcategoria(repositorio.criarCategoria(nome, paiId = pai)) }
+    }
+
+    fun salvar() {
+        val f = _form.value
+        if (f.salvando) return
+        val resultado = validar(
+            DadosFormulario(
+                valor = f.valor,
+                data = f.data,
+                descricao = f.descricao,
+                natureza = f.natureza,
+                contaDebitoId = f.contaDebitoId,
+                contaCreditoId = f.contaCreditoId,
+                categoriaId = f.categoriaId,
+                subcategoriaId = f.subcategoriaId,
+                competencia = f.competencia,
+                recorrente = f.recorrente,
+                escopo = f.escopo,
+            ),
+        )
+        when (resultado) {
+            is ResultadoValidacao.Erros -> _form.update { it.copy(erros = resultado.erros) }
+            is ResultadoValidacao.Ok -> {
+                _form.update { it.copy(salvando = true) }
+                viewModelScope.launch {
+                    repositorio.salvar(resultado.lancamento)
+                    _form.update { it.copy(salvando = false, salvo = true) }
+                }
+            }
+        }
+    }
+
+    /** Troca a conta de cada lado pela primeira sugerida, se a atual não combinar com a natureza. */
+    private fun sugerirContas(f: FormularioEstado, lista: List<ContaEntity>): FormularioEstado {
+        val (tiposDebito, tiposCredito) = tiposSugeridos(f.natureza)
+        fun tipoDe(id: Long?) = lista.firstOrNull { it.id == id }?.tipo
+        fun primeira(tipos: Set<TipoConta>, exceto: Long?) =
+            tipos.firstNotNullOfOrNull { t -> lista.firstOrNull { it.tipo == t && it.id != exceto } }?.id
+        val debito = if (tipoDe(f.contaDebitoId) in tiposDebito) f.contaDebitoId else primeira(tiposDebito, null)
+        val credito =
+            if (tipoDe(f.contaCreditoId) in tiposCredito && f.contaCreditoId != debito) f.contaCreditoId
+            else primeira(tiposCredito, debito)
+        return f.copy(contaDebitoId = debito ?: f.contaDebitoId, contaCreditoId = credito ?: f.contaCreditoId)
+    }
+}

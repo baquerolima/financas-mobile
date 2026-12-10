@@ -20,5 +20,17 @@ interface FinancasDao {
     suspend fun inserirContas(contas: List<ContaEntity>)
 
     @Insert
+    suspend fun inserirConta(conta: ContaEntity): Long
+
+    @Query("SELECT * FROM categorias ORDER BY nome COLLATE NOCASE")
+    fun observarCategorias(): Flow<List<CategoriaEntity>>
+
+    @Query("SELECT COUNT(*) FROM categorias")
+    suspend fun contarCategorias(): Int
+
+    @Insert
+    suspend fun inserirCategoria(categoria: CategoriaEntity): Long
+
+    @Insert
     suspend fun inserirLancamento(lancamento: LancamentoEntity): Long
 }
