@@ -111,12 +111,12 @@ fun validar(d: DadosFormulario): ResultadoValidacao {
 
 /**
  * Contas sugeridas para cada natureza, pelo tipo contábil: (tipos de débito, tipos de crédito).
- * Ex.: numa despesa, debita-se uma conta de Despesa e credita-se o Ativo (conta corrente)
- * ou o Passivo (cartão).
+ * O valor sai da conta de débito e entra na de crédito. Ex.: numa despesa, debita-se o Ativo
+ * (conta corrente) ou o Passivo (cartão) e credita-se uma conta de Despesa.
  */
 fun tiposSugeridos(natureza: Natureza): Pair<Set<TipoConta>, Set<TipoConta>> = when (natureza) {
-    Natureza.DESPESA -> setOf(TipoConta.DESPESA) to setOf(TipoConta.ATIVO, TipoConta.PASSIVO)
-    Natureza.RENDA -> setOf(TipoConta.ATIVO) to setOf(TipoConta.RECEITA)
+    Natureza.DESPESA -> setOf(TipoConta.ATIVO, TipoConta.PASSIVO) to setOf(TipoConta.DESPESA)
+    Natureza.RENDA -> setOf(TipoConta.RECEITA) to setOf(TipoConta.ATIVO)
     Natureza.INVESTIMENTO -> setOf(TipoConta.ATIVO) to setOf(TipoConta.ATIVO)
     Natureza.TRANSFERENCIA -> setOf(TipoConta.ATIVO, TipoConta.PASSIVO) to setOf(TipoConta.ATIVO, TipoConta.PASSIVO)
 }

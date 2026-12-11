@@ -1,5 +1,6 @@
 package com.baquerolima.financas.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -92,7 +93,17 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
     val contas by vm.contas.collectAsStateWithLifecycle()
     val categorias by vm.categorias.collectAsStateWithLifecycle()
 
-    LaunchedEffect(f.salvo) { if (f.salvo) onSalvo() }
+    LaunchedEffect(f.salvo) {
+        if (f.salvo) {
+            vm.limpar()
+            onSalvo()
+        }
+    }
+    val voltar = {
+        vm.limpar()
+        onVoltar()
+    }
+    BackHandler(onBack = voltar)
 
     var escolhendoData by rememberSaveable { mutableStateOf(false) }
     var novaContaLado by rememberSaveable { mutableStateOf<LadoConta?>(null) }
@@ -106,7 +117,7 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("Novo lançamento") },
-                navigationIcon = { IconButton(onClick = onVoltar) { Text("←", style = MaterialTheme.typography.titleLarge) } },
+                navigationIcon = { IconButton(onClick = voltar) { Text("←", style = MaterialTheme.typography.titleLarge) } },
             )
         },
     ) { padding ->
@@ -190,14 +201,14 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
             HorizontalDivider()
             Titulo("Contas")
             SeletorConta(
-                rotulo = "Débito (para onde vai)",
+                rotulo = "Débito (de onde sai)",
                 contas = contas,
                 selecionado = f.contaDebitoId,
                 onEscolher = { if (it == NOVO) novaContaLado = LadoConta.DEBITO else vm.conta(LadoConta.DEBITO, it) },
                 erro = f.erros[Campo.CONTA_DEBITO],
             )
             SeletorConta(
-                rotulo = "Crédito (de onde sai)",
+                rotulo = "Crédito (para onde vai)",
                 contas = contas,
                 selecionado = f.contaCreditoId,
                 onEscolher = { if (it == NOVO) novaContaLado = LadoConta.CREDITO else vm.conta(LadoConta.CREDITO, it) },

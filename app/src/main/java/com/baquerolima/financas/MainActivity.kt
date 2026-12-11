@@ -2,7 +2,6 @@ package com.baquerolima.financas
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -24,7 +23,6 @@ class MainActivity : ComponentActivity() {
                 var cadastrando by rememberSaveable { mutableStateOf(false) }
                 var salvos by rememberSaveable { mutableIntStateOf(0) }
                 if (cadastrando) {
-                    BackHandler { cadastrando = false }
                     LancamentoScreen(
                         onVoltar = { cadastrando = false },
                         onSalvo = { salvos++; cadastrando = false },

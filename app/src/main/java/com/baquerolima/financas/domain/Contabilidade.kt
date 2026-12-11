@@ -3,12 +3,16 @@ package com.baquerolima.financas.domain
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Um movimento de partida dobrada: o mesmo valor sai de uma conta (crédito) e entra em outra (débito). */
+/**
+ * Um movimento de partida dobrada, na convenção do Alexandre (a do extrato bancário):
+ * o valor é debitado da conta de débito (sai dela) e creditado na conta de crédito (entra nela).
+ */
 data class Movimento(val contaDebitoId: Long, val contaCreditoId: Long, val valorCentavos: Long)
 
 /**
  * Saldo de uma conta a partir dos lançamentos.
- * Ativo e Despesa crescem com débitos; Passivo, Receita e Patrimônio Líquido crescem com créditos.
+ * Ativo e Despesa crescem quando recebem valor (crédito); Passivo, Receita e Patrimônio Líquido
+ * crescem quando o valor sai deles (débito): a dívida do cartão aumenta a cada compra, por exemplo.
  */
 fun saldoCentavos(contaId: Long, tipo: TipoConta, movimentos: List<Movimento>): Long {
     var debitos = 0L
@@ -18,8 +22,8 @@ fun saldoCentavos(contaId: Long, tipo: TipoConta, movimentos: List<Movimento>): 
         if (m.contaCreditoId == contaId) creditos += m.valorCentavos
     }
     return when (tipo) {
-        TipoConta.ATIVO, TipoConta.DESPESA -> debitos - creditos
-        TipoConta.PASSIVO, TipoConta.RECEITA, TipoConta.PATRIMONIO_LIQUIDO -> creditos - debitos
+        TipoConta.ATIVO, TipoConta.DESPESA -> creditos - debitos
+        TipoConta.PASSIVO, TipoConta.RECEITA, TipoConta.PATRIMONIO_LIQUIDO -> debitos - creditos
     }
 }
 
