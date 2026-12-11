@@ -60,6 +60,8 @@ import com.baquerolima.financas.domain.Campo
 import com.baquerolima.financas.domain.Escopo
 import com.baquerolima.financas.domain.Natureza
 import com.baquerolima.financas.domain.TipoConta
+import com.baquerolima.financas.domain.competenciaDe
+import com.baquerolima.financas.domain.parseCompetencia
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -106,6 +108,7 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
     BackHandler(onBack = voltar)
 
     var escolhendoData by rememberSaveable { mutableStateOf(false) }
+    var escolhendoCompetencia by rememberSaveable { mutableStateOf(false) }
     var novaContaLado by rememberSaveable { mutableStateOf<LadoConta?>(null) }
     var novaCategoria by rememberSaveable { mutableStateOf(false) }
     var novaSubcategoria by rememberSaveable { mutableStateOf(false) }
@@ -155,15 +158,10 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
                     onClick = { escolhendoData = true },
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedTextField(
-                    value = f.competencia,
-                    onValueChange = vm::competencia,
-                    label = { Text("Competência") },
-                    placeholder = { Text("MM/AAAA") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = Campo.COMPETENCIA in f.erros,
-                    supportingText = f.erros[Campo.COMPETENCIA]?.let { { Text(it) } },
+                CampoClicavel(
+                    rotulo = "Competência",
+                    valor = f.competencia,
+                    onClick = { escolhendoCompetencia = true },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -255,6 +253,17 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { escolhendoData = false }) { Text("Cancelar") } },
         ) { DatePicker(state = estado) }
+    }
+
+    if (escolhendoCompetencia) {
+        SeletorCompetenciaDialog(
+            inicial = parseCompetencia(f.competencia) ?: competenciaDe(f.data),
+            onConfirmar = {
+                vm.competencia(it.toString())
+                escolhendoCompetencia = false
+            },
+            onCancelar = { escolhendoCompetencia = false },
+        )
     }
 
     novaContaLado?.let { lado ->
