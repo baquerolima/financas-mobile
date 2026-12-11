@@ -10,6 +10,10 @@ interface FinancasDao {
     @Query("SELECT * FROM lancamentos ORDER BY data DESC, id DESC")
     fun observarLancamentos(): Flow<List<LancamentoEntity>>
 
+    /** Lançamentos em que a conta aparece de um dos lados, do mais antigo ao mais recente. */
+    @Query("SELECT * FROM lancamentos WHERE contaDebitoId = :contaId OR contaCreditoId = :contaId ORDER BY data, id")
+    fun observarLancamentosDaConta(contaId: Long): Flow<List<LancamentoEntity>>
+
     @Query("SELECT * FROM contas WHERE ativa = 1 ORDER BY tipo, nome")
     fun observarContas(): Flow<List<ContaEntity>>
 

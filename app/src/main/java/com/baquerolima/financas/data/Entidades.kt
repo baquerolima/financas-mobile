@@ -5,6 +5,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.baquerolima.financas.domain.Escopo
+import com.baquerolima.financas.domain.Movimento
 import com.baquerolima.financas.domain.Natureza
 import com.baquerolima.financas.domain.TipoConta
 import java.time.LocalDate
@@ -53,4 +54,6 @@ data class LancamentoEntity(
     val competencia: Int,
     val recorrente: Boolean,
     val escopo: Escopo,
-)
+) {
+    fun movimento() = Movimento(contaDebitoId, contaCreditoId, valorCentavos)
+}

@@ -1,5 +1,6 @@
 package com.baquerolima.financas.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -38,7 +40,7 @@ private val formatoData = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InicioScreen(onNovoLancamento: () -> Unit, avisoSalvo: Int = 0) {
+fun InicioScreen(onNovoLancamento: () -> Unit, onAbrirConta: (Long) -> Unit, avisoSalvo: Int = 0) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: InicioViewModel = viewModel(factory = viewModelFactory { initializer { InicioViewModel(app.repositorio) } })
     val estado by vm.estado.collectAsStateWithLifecycle()
@@ -63,11 +65,19 @@ fun InicioScreen(onNovoLancamento: () -> Unit, avisoSalvo: Int = 0) {
             }
             items(estado.contas, key = { "c${it.id}" }) { conta ->
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onAbrirConta(conta.id) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(conta.nome)
-                    Text(conta.tipo.name.lowercase().replace('_', ' '), style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.weight(1f)) {
+                        Text(conta.nome)
+                        Text(conta.tipo.rotulo(), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(formatarCentavos(estado.saldos[conta.id] ?: 0))
+                    Text("  ›", style = MaterialTheme.typography.titleMedium)
                 }
             }
             item {

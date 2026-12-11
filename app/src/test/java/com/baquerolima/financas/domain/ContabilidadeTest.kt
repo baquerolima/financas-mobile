@@ -32,4 +32,25 @@ class ContabilidadeTest {
     fun competenciaMesInvalido() { Competencia.de(13, 2026) }
 
     @Test fun formataReal() = assertEquals("R$ 1.234,56", formatarCentavos(123_456).replace(' ', ' '))
+
+    @Test fun extratoDaContaCorrente() {
+        val linhas = extrato(corrente, TipoConta.ATIVO, movimentos) { it }
+        assertEquals(listOf(1_000_000L, -45_090L), linhas.map { it.valorCentavos })
+        assertEquals(listOf(1_000_000L, 954_910L), linhas.map { it.saldoAposCentavos })
+    }
+
+    @Test fun extratoDoCartaoCompraSomaPagamentoSubtrai() {
+        val linhas = extrato(cartao, TipoConta.PASSIVO, movimentos) { it }
+        assertEquals(listOf(45_090L, -45_090L), linhas.map { it.valorCentavos })
+        assertEquals(0L, linhas.last().saldoAposCentavos)
+    }
+
+    @Test fun extratoIgnoraOutrasContas() =
+        assertEquals(1, extrato(mercado, TipoConta.DESPESA, movimentos) { it }.size)
+
+    @Test fun saldoFinalDoExtratoBateComSaldo() {
+        for ((id, tipo) in listOf(corrente to TipoConta.ATIVO, salario to TipoConta.RECEITA, cartao to TipoConta.PASSIVO)) {
+            assertEquals(saldoCentavos(id, tipo, movimentos), extrato(id, tipo, movimentos) { it }.lastOrNull()?.saldoAposCentavos ?: 0L)
+        }
+    }
 }

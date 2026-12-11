@@ -8,6 +8,8 @@ class Repositorio(private val dao: FinancasDao) {
     val contas = dao.observarContas()
     val categorias = dao.observarCategorias()
 
+    fun lancamentosDaConta(contaId: Long) = dao.observarLancamentosDaConta(contaId)
+
     /** Na primeira abertura cria um plano de contas mínimo, para já ter onde lançar. */
     suspend fun garantirContasIniciais() {
         if (dao.contarContas() == 0) {
