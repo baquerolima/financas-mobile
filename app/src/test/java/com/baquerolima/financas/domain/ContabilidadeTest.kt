@@ -10,15 +10,17 @@ class ContabilidadeTest {
     private val mercado = 4L
 
     private val movimentos = listOf(
-        Movimento(contaDebitoId = corrente, contaCreditoId = salario, valorCentavos = 1_000_000), // recebe salário
-        Movimento(contaDebitoId = mercado, contaCreditoId = cartao, valorCentavos = 45_090),      // compra no cartão
-        Movimento(contaDebitoId = cartao, contaCreditoId = corrente, valorCentavos = 45_090),     // paga a fatura
+        Movimento(contaDebitoId = salario, contaCreditoId = corrente, valorCentavos = 1_000_000), // recebe salário
+        Movimento(contaDebitoId = cartao, contaCreditoId = mercado, valorCentavos = 45_090),      // compra no cartão
+        Movimento(contaDebitoId = corrente, contaCreditoId = cartao, valorCentavos = 45_090),     // paga a fatura
     )
 
     @Test fun saldoDeAtivo() = assertEquals(954_910L, saldoCentavos(corrente, TipoConta.ATIVO, movimentos))
     @Test fun cartaoQuitadoZera() = assertEquals(0L, saldoCentavos(cartao, TipoConta.PASSIVO, movimentos))
-    @Test fun receitaCresceComCredito() = assertEquals(1_000_000L, saldoCentavos(salario, TipoConta.RECEITA, movimentos))
-    @Test fun despesaCresceComDebito() = assertEquals(45_090L, saldoCentavos(mercado, TipoConta.DESPESA, movimentos))
+    @Test fun cartaoComCompraEmAberto() =
+        assertEquals(45_090L, saldoCentavos(cartao, TipoConta.PASSIVO, movimentos.take(2)))
+    @Test fun receitaCresceComDebito() = assertEquals(1_000_000L, saldoCentavos(salario, TipoConta.RECEITA, movimentos))
+    @Test fun despesaCresceComCredito() = assertEquals(45_090L, saldoCentavos(mercado, TipoConta.DESPESA, movimentos))
 
     @Test fun competenciaIdaEVolta() {
         val c = Competencia.parse("03/2027")

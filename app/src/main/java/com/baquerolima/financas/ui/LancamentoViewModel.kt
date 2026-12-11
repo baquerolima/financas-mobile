@@ -109,6 +109,13 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
         viewModelScope.launch { subcategoria(repositorio.criarCategoria(nome, paiId = pai)) }
     }
 
+    /**
+     * Volta o formulário ao estado inicial. O ViewModel vive enquanto a Activity vive, então sem
+     * isso o próximo cadastro abriria com o formulário anterior (e com "salvo" ainda marcado,
+     * o que fazia a tela fechar sozinha).
+     */
+    fun limpar() = _form.update { sugerirContas(FormularioEstado(), contas.value) }
+
     fun salvar() {
         val f = _form.value
         if (f.salvando) return

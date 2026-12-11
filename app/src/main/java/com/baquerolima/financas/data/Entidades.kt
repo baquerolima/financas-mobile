@@ -43,7 +43,9 @@ data class LancamentoEntity(
     val data: LocalDate,
     val descricao: String,
     val valorCentavos: Long,
+    /** Conta de onde o valor sai. */
     val contaDebitoId: Long,
+    /** Conta para onde o valor vai. */
     val contaCreditoId: Long,
     val categoriaId: Long?,
     val natureza: Natureza,
