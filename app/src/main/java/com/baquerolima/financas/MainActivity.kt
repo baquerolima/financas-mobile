@@ -1,10 +1,15 @@
 package com.baquerolima.financas
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -12,13 +17,23 @@ import com.baquerolima.financas.ui.ExtratoScreen
 import com.baquerolima.financas.ui.InicioScreen
 import com.baquerolima.financas.ui.LancamentoScreen
 import com.baquerolima.financas.ui.theme.FinancasTheme
+import com.baquerolima.financas.ui.theme.PreferenciaTema
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val preferenciaTema = PreferenciaTema(this)
         setContent {
-            FinancasTheme {
+            // Sem escolha salva, segue o tema do sistema; o botão no início grava a escolha.
+            var temaEscolhido by remember { mutableStateOf(preferenciaTema.ler()) }
+            val escuro = temaEscolhido ?: isSystemInDarkTheme()
+            // Ícones da barra de status/navegação acompanham o tema do app, não o do sistema.
+            LaunchedEffect(escuro) {
+                val estilo = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { escuro }
+                enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
+            }
+            FinancasTheme(escuro = escuro) {
                 // Navegação simples por estado: início, cadastro/edição e extrato de uma conta.
                 // Fechar o cadastro volta para onde estava (início ou o extrato aberto).
                 var cadastrando by rememberSaveable { mutableStateOf(false) }
@@ -53,6 +68,11 @@ class MainActivity : ComponentActivity() {
                         onEditarLancamento = { lancamentoEditado = it },
                         avisoSalvo = avisoSalvo,
                         onAvisoMostrado = { avisoSalvo = false },
+                        temaEscuro = escuro,
+                        onAlternarTema = {
+                            temaEscolhido = !escuro
+                            preferenciaTema.gravar(!escuro)
+                        },
                     )
                 }
             }
