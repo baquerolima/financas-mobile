@@ -22,7 +22,7 @@ class InicioViewModel(private val repositorio: Repositorio) : ViewModel() {
     val estado: StateFlow<InicioEstado> =
         combine(repositorio.contas, repositorio.lancamentos) { contas, lancamentos ->
             val movimentos = lancamentos.map { it.movimento() }
-            InicioEstado(contas, lancamentos, contas.associate { it.id to saldoCentavos(it.id, it.tipo, movimentos) })
+            InicioEstado(contas, lancamentos, contas.associate { it.id to saldoCentavos(it.id, movimentos) })
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InicioEstado())
 

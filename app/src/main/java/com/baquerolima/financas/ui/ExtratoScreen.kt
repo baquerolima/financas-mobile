@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,6 @@ import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.data.LancamentoEntity
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.LinhaExtrato
-import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.formatarCentavos
 import java.time.format.DateTimeFormatter
 
@@ -49,13 +49,15 @@ fun formatarComSinal(centavos: Long): String = when {
     else -> formatarCentavos(0)
 }
 
-/** O que significa o saldo de cada tipo de conta, para não confundir dívida com dinheiro disponível. */
-private fun TipoConta.legendaSaldo() = when (this) {
-    TipoConta.ATIVO -> "Saldo disponível"
-    TipoConta.PASSIVO -> "Saldo devedor"
-    TipoConta.RECEITA -> "Total recebido"
-    TipoConta.DESPESA -> "Total gasto"
-    TipoConta.PATRIMONIO_LIQUIDO -> "Saldo"
+/** Cor do saldo: azul quando positivo, vermelho quando negativo (tom mais claro no tema escuro). */
+@Composable
+fun corDoSaldo(centavos: Long): Color {
+    val escuro = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return when {
+        centavos > 0 -> if (escuro) Color(0xFF64B5F6) else Color(0xFF1565C0)
+        centavos < 0 -> if (escuro) Color(0xFFEF5350) else Color(0xFFC62828)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,13 +85,14 @@ fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit, onEditarLancamento: (Long
                 Card(Modifier.fillMaxWidth().padding(16.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            conta?.let { "${it.tipo.rotulo()} · ${it.tipo.legendaSaldo()}" } ?: "Saldo",
+                            conta?.let { "${it.tipo.rotulo()} · Saldo" } ?: "Saldo",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
                             formatarCentavos(estado.saldoCentavos),
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
+                            color = corDoSaldo(estado.saldoCentavos),
                         )
                         Text(
                             "${estado.linhas.size} lançamento(s)",
@@ -149,14 +152,14 @@ private fun LinhaDoExtrato(linha: LinhaExtrato<LancamentoEntity>, estado: Extrat
             Text(
                 formatarComSinal(linha.valorCentavos),
                 // Cor pelo fluxo real: vermelho quando o valor saiu da conta, verde quando entrou.
-                // No cartão, compra (+ dívida) fica vermelha e pagamento (− dívida) fica verde.
                 color = if (saiu) MaterialTheme.colorScheme.error else verde,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
             )
             Text(
                 "saldo ${formatarCentavos(linha.saldoAposCentavos)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold,
+                color = corDoSaldo(linha.saldoAposCentavos),
             )
         }
     }
