@@ -35,7 +35,6 @@ import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.data.LancamentoEntity
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.LinhaExtrato
-import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.formatarCentavos
 import java.time.format.DateTimeFormatter
 
@@ -47,15 +46,6 @@ fun formatarComSinal(centavos: Long): String = when {
     centavos > 0 -> "+" + formatarCentavos(centavos)
     centavos < 0 -> "−" + formatarCentavos(-centavos)
     else -> formatarCentavos(0)
-}
-
-/** O que significa o saldo de cada tipo de conta, para não confundir dívida com dinheiro disponível. */
-private fun TipoConta.legendaSaldo() = when (this) {
-    TipoConta.ATIVO -> "Saldo disponível"
-    TipoConta.PASSIVO -> "Saldo devedor"
-    TipoConta.RECEITA -> "Total recebido"
-    TipoConta.DESPESA -> "Total gasto"
-    TipoConta.PATRIMONIO_LIQUIDO -> "Saldo"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,7 +73,7 @@ fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit, onEditarLancamento: (Long
                 Card(Modifier.fillMaxWidth().padding(16.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            conta?.let { "${it.tipo.rotulo()} · ${it.tipo.legendaSaldo()}" } ?: "Saldo",
+                            conta?.let { "${it.tipo.rotulo()} · Saldo" } ?: "Saldo",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
@@ -149,7 +139,6 @@ private fun LinhaDoExtrato(linha: LinhaExtrato<LancamentoEntity>, estado: Extrat
             Text(
                 formatarComSinal(linha.valorCentavos),
                 // Cor pelo fluxo real: vermelho quando o valor saiu da conta, verde quando entrou.
-                // No cartão, compra (+ dívida) fica vermelha e pagamento (− dívida) fica verde.
                 color = if (saiu) MaterialTheme.colorScheme.error else verde,
                 fontWeight = FontWeight.Medium,
             )
