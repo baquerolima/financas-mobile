@@ -28,16 +28,17 @@ class InicioViewModel(private val repositorio: Repositorio) : ViewModel() {
     private val competencia = MutableStateFlow(competenciaDe(LocalDate.now()))
 
     /**
-     * Lançamentos: só os da competência escolhida.
-     * Saldos: acumulados até o fim da competência escolhida (inclui todos os meses anteriores).
+     * Lançamentos e saldos: só os da competência escolhida. O saldo de cada conta é a
+     * movimentação dela nessa competência, não o saldo acumulado.
      */
     val estado: StateFlow<InicioEstado> =
         combine(repositorio.contas, repositorio.lancamentos, competencia) { contas, lancamentos, comp ->
-            val movimentos = lancamentos.filter { it.competencia <= comp.aaaamm }.map { it.movimento() }
+            val doMes = lancamentos.filter { it.competencia == comp.aaaamm }
+            val movimentos = doMes.map { it.movimento() }
             InicioEstado(
                 competencia = comp,
                 contas = contas,
-                lancamentos = lancamentos.filter { it.competencia == comp.aaaamm },
+                lancamentos = doMes,
                 saldos = contas.associate { it.id to saldoCentavos(it.id, it.tipo, movimentos) },
             )
         }
