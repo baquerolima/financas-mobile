@@ -39,8 +39,14 @@ class Repositorio(private val dao: FinancasDao) {
     suspend fun criarCategoria(nome: String, paiId: Long?): Long =
         dao.inserirCategoria(CategoriaEntity(nome = nome.trim(), paiId = paiId))
 
-    suspend fun salvar(l: NovoLancamento): Long = dao.inserirLancamento(
-        LancamentoEntity(
+    suspend fun buscarLancamento(id: Long): LancamentoEntity? = dao.buscarLancamento(id)
+
+    suspend fun buscarCategoria(id: Long): CategoriaEntity? = dao.buscarCategoria(id)
+
+    /** Grava um lançamento novo ou, com [id], substitui os dados de um já existente. */
+    suspend fun salvar(l: NovoLancamento, id: Long? = null) {
+        val entidade = LancamentoEntity(
+            id = id ?: 0,
             data = l.data,
             descricao = l.descricao,
             valorCentavos = l.valorCentavos,
@@ -51,8 +57,9 @@ class Repositorio(private val dao: FinancasDao) {
             competencia = l.competencia.aaaamm,
             recorrente = l.recorrente,
             escopo = l.escopo,
-        ),
-    )
+        )
+        if (id == null) dao.inserirLancamento(entidade) else dao.atualizarLancamento(entidade)
+    }
 
     private companion object {
         /** Ponto de partida; dá para criar outras direto na tela de cadastro. */

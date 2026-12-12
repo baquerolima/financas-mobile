@@ -6,14 +6,17 @@ import com.baquerolima.financas.data.CategoriaEntity
 import com.baquerolima.financas.data.ContaEntity
 import com.baquerolima.financas.data.Repositorio
 import com.baquerolima.financas.domain.Campo
+import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.DadosFormulario
 import com.baquerolima.financas.domain.Escopo
 import com.baquerolima.financas.domain.Natureza
 import com.baquerolima.financas.domain.ResultadoValidacao
 import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.competenciaDe
+import com.baquerolima.financas.domain.separarCategoria
 import com.baquerolima.financas.domain.tiposSugeridos
 import com.baquerolima.financas.domain.validar
+import com.baquerolima.financas.domain.valorParaEdicao
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +28,10 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 data class FormularioEstado(
+    /** Id do lançamento sendo editado; null quando é um lançamento novo. */
+    val editandoId: Long? = null,
+    /** Enquanto os dados do lançamento editado ainda estão sendo lidos do banco. */
+    val carregando: Boolean = false,
     val valor: String = "",
     val data: LocalDate = LocalDate.now(),
     val descricao: String = "",
@@ -59,7 +66,8 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
             repositorio.garantirContasIniciais()
             // Assim que as contas chegam, pré-seleciona as sugeridas para a natureza padrão.
             val lista = contas.first { it.isNotEmpty() }
-            _form.update { sugerirContas(it, lista) }
+            // Na edição as contas gravadas são mantidas como estão.
+            _form.update { if (it.editandoId != null) it else sugerirContas(it, lista) }
         }
     }
 
@@ -116,9 +124,47 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
      */
     fun limpar() = _form.update { sugerirContas(FormularioEstado(), contas.value) }
 
+    /**
+     * Preenche o formulário com um lançamento já gravado, para editar. Se já está editando esse
+     * mesmo lançamento (por exemplo depois de girar a tela), mantém o que foi alterado.
+     */
+    fun editar(id: Long) {
+        if (_form.value.editandoId == id) return
+        _form.value = FormularioEstado(editandoId = id, carregando = true)
+        viewModelScope.launch {
+            val l = repositorio.buscarLancamento(id)
+            if (l == null) {
+                _form.value = FormularioEstado()
+                return@launch
+            }
+            val (categoria, subcategoria) =
+                separarCategoria(l.categoriaId, l.categoriaId?.let { repositorio.buscarCategoria(it) }?.paiId)
+            val competencia = Competencia(l.competencia)
+            _form.update {
+                if (it.editandoId != id) it
+                else FormularioEstado(
+                    editandoId = id,
+                    valor = valorParaEdicao(l.valorCentavos),
+                    data = l.data,
+                    descricao = l.descricao,
+                    natureza = l.natureza,
+                    contaDebitoId = l.contaDebitoId,
+                    contaCreditoId = l.contaCreditoId,
+                    categoriaId = categoria,
+                    subcategoriaId = subcategoria,
+                    competencia = competencia.toString(),
+                    // Se a competência gravada não é a do mês da data, não deixa a troca de data mexer nela.
+                    competenciaEditada = competencia != competenciaDe(l.data),
+                    recorrente = l.recorrente,
+                    escopo = l.escopo,
+                )
+            }
+        }
+    }
+
     fun salvar() {
         val f = _form.value
-        if (f.salvando) return
+        if (f.salvando || f.carregando) return
         val resultado = validar(
             DadosFormulario(
                 valor = f.valor,
@@ -139,7 +185,7 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
             is ResultadoValidacao.Ok -> {
                 _form.update { it.copy(salvando = true) }
                 viewModelScope.launch {
-                    repositorio.salvar(resultado.lancamento)
+                    repositorio.salvar(resultado.lancamento, f.editandoId)
                     _form.update { it.copy(salvando = false, salvo = true) }
                 }
             }

@@ -1,6 +1,7 @@
 package com.baquerolima.financas.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,7 +60,7 @@ private fun TipoConta.legendaSaldo() = when (this) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit) {
+fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit, onEditarLancamento: (Long) -> Unit) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: ExtratoViewModel = viewModel(
         key = "extrato-$contaId",
@@ -104,7 +105,7 @@ fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit) {
                 }
             }
             items(estado.linhas, key = { it.item.id }) { linha ->
-                LinhaDoExtrato(linha, estado)
+                LinhaDoExtrato(linha, estado, onClick = { onEditarLancamento(linha.item.id) })
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             }
             item { Spacer(Modifier.height(24.dp)) }
@@ -113,7 +114,7 @@ fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit) {
 }
 
 @Composable
-private fun LinhaDoExtrato(linha: LinhaExtrato<LancamentoEntity>, estado: ExtratoEstado) {
+private fun LinhaDoExtrato(linha: LinhaExtrato<LancamentoEntity>, estado: ExtratoEstado, onClick: () -> Unit) {
     val l = linha.item
     val contaId = estado.conta?.id
     // A outra ponta do lançamento: de onde veio o valor (se entrou) ou para onde foi (se saiu).
@@ -125,7 +126,10 @@ private fun LinhaDoExtrato(linha: LinhaExtrato<LancamentoEntity>, estado: Extrat
         if (pai != null) "$pai › ${cat.nome}" else cat.nome
     }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

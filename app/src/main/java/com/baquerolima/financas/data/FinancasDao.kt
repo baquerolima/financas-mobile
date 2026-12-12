@@ -3,6 +3,7 @@ package com.baquerolima.financas.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -37,4 +38,13 @@ interface FinancasDao {
 
     @Insert
     suspend fun inserirLancamento(lancamento: LancamentoEntity): Long
+
+    @Update
+    suspend fun atualizarLancamento(lancamento: LancamentoEntity)
+
+    @Query("SELECT * FROM lancamentos WHERE id = :id")
+    suspend fun buscarLancamento(id: Long): LancamentoEntity?
+
+    @Query("SELECT * FROM categorias WHERE id = :id")
+    suspend fun buscarCategoria(id: Long): CategoriaEntity?
 }

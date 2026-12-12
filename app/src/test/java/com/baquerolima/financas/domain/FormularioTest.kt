@@ -77,4 +77,19 @@ class FormularioTest {
         val r = validar(base.copy(natureza = Natureza.TRANSFERENCIA, categoriaId = null, subcategoriaId = null))
         assertTrue(r is ResultadoValidacao.Ok)
     }
+
+    @Test fun valorParaEdicaoVoltaIgualPeloParse() {
+        assertEquals("1234,56", valorParaEdicao(123_456L))
+        assertEquals("0,05", valorParaEdicao(5L))
+        assertEquals("12,50", valorParaEdicao(1_250L))
+        listOf(1L, 99L, 100L, 123_456L, 1_234_567_89L).forEach {
+            assertEquals(it, parseValorCentavos(valorParaEdicao(it)))
+        }
+    }
+
+    @Test fun separarCategoriaEmCategoriaESubcategoria() {
+        assertEquals(null to null, separarCategoria(null, null))
+        assertEquals(7L to null, separarCategoria(7L, null))
+        assertEquals(3L to 7L, separarCategoria(7L, 3L))
+    }
 }

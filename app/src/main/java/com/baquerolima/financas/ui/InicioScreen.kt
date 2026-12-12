@@ -40,13 +40,25 @@ private val formatoData = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InicioScreen(onNovoLancamento: () -> Unit, onAbrirConta: (Long) -> Unit, avisoSalvo: Int = 0) {
+fun InicioScreen(
+    onNovoLancamento: () -> Unit,
+    onAbrirConta: (Long) -> Unit,
+    onEditarLancamento: (Long) -> Unit,
+    avisoSalvo: Boolean = false,
+    onAvisoMostrado: () -> Unit = {},
+) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: InicioViewModel = viewModel(factory = viewModelFactory { initializer { InicioViewModel(app.repositorio) } })
     val estado by vm.estado.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(avisoSalvo) { if (avisoSalvo > 0) snackbar.showSnackbar("Lançamento salvo") }
+    // O aviso é consumido depois de mostrado, para não reaparecer ao voltar de um extrato.
+    LaunchedEffect(avisoSalvo) {
+        if (avisoSalvo) {
+            snackbar.showSnackbar("Lançamento salvo")
+            onAvisoMostrado()
+        }
+    }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Finanças") }) },
@@ -92,7 +104,10 @@ fun InicioScreen(onNovoLancamento: () -> Unit, onAbrirConta: (Long) -> Unit, avi
             }
             items(estado.lancamentos, key = { "l${it.id}" }) { l ->
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onEditarLancamento(l.id) }
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(Modifier.weight(1f)) {

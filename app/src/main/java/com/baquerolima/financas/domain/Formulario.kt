@@ -26,6 +26,20 @@ fun parseValorCentavos(texto: String): Long? {
     return total.takeIf { it > 0 }
 }
 
+/** Valor em centavos no formato que o campo de valor aceita de volta, sem milhar: "1234,56". */
+fun valorParaEdicao(centavos: Long): String =
+    "${centavos / 100},${(centavos % 100).toString().padStart(2, '0')}"
+
+/**
+ * O lançamento guarda só a categoria mais específica (a subcategoria, se houver). Para editar,
+ * separa de volta em (categoria, subcategoria) a partir do pai da categoria gravada.
+ */
+fun separarCategoria(categoriaId: Long?, paiId: Long?): Pair<Long?, Long?> = when {
+    categoriaId == null -> null to null
+    paiId == null -> categoriaId to null
+    else -> paiId to categoriaId
+}
+
 /** Converte "MM/AAAA" (ou "M/AAAA") em Competencia, ou null se inválido. */
 fun parseCompetencia(texto: String): Competencia? {
     val m = Regex("""\s*(\d{1,2})\s*/\s*(\d{4})\s*""").matchEntire(texto) ?: return null
