@@ -11,8 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-fun FinancasTheme(content: @Composable () -> Unit) {
-    val escuro = isSystemInDarkTheme()
+fun FinancasTheme(escuro: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val cores = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val ctx = LocalContext.current
