@@ -1,6 +1,14 @@
 package com.baquerolima.financas.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -88,60 +96,114 @@ fun InicioScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
+        // Cada seção abre e fecha tocando no cabeçalho; começam fechadas; o estado sobrevive à rotação e à volta de outras telas.
+        var contasAbertas by rememberSaveable { mutableStateOf(false) }
+        var lancamentosAbertos by rememberSaveable { mutableStateOf(false) }
         LazyColumn(modifier = Modifier.padding(padding)) {
-            item {
-                Text(
-                    "Contas (${estado.contas.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(16.dp),
+            item(key = "cab_contas") {
+                CabecalhoSecao(
+                    titulo = "Contas (${estado.contas.size})",
+                    aberta = contasAbertas,
+                    onAlternar = { contasAbertas = !contasAbertas },
+                    modifier = Modifier.animateItem(),
                 )
             }
-            items(estado.contas, key = { "c${it.id}" }) { conta ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onAbrirConta(conta.id) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(conta.nome)
-                        Text(conta.tipo.rotulo(), style = MaterialTheme.typography.bodySmall)
+            if (contasAbertas) {
+                items(estado.contas, key = { "c${it.id}" }) { conta ->
+                    Row(
+                        Modifier
+                            .animateItem()
+                            .fillMaxWidth()
+                            .clickable { onAbrirConta(conta.id) }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(conta.nome)
+                            Text(conta.tipo.rotulo(), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(formatarCentavos(estado.saldos[conta.id] ?: 0))
+                        Text("  ›", style = MaterialTheme.typography.titleMedium)
                     }
-                    Text(formatarCentavos(estado.saldos[conta.id] ?: 0))
-                    Text("  ›", style = MaterialTheme.typography.titleMedium)
                 }
             }
-            item {
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Lançamentos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
-                if (estado.lancamentos.isEmpty()) {
-                    Text(
-                        "Nenhum lançamento ainda. Toque em + Lançamento para cadastrar.",
-                        modifier = Modifier.padding(horizontal = 16.dp),
+            item(key = "cab_lancamentos") {
+                Column(Modifier.animateItem()) {
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    CabecalhoSecao(
+                        titulo = "Lançamentos (${estado.lancamentos.size})",
+                        aberta = lancamentosAbertos,
+                        onAlternar = { lancamentosAbertos = !lancamentosAbertos },
                     )
                 }
             }
-            items(estado.lancamentos, key = { "l${it.id}" }) { l ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onEditarLancamento(l.id) }
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(l.descricao.ifBlank { l.natureza.rotulo() })
+            if (lancamentosAbertos) {
+                if (estado.lancamentos.isEmpty()) {
+                    item(key = "vazio") {
                         Text(
-                            "${l.data.format(formatoData)} · comp. ${Competencia(l.competencia)}",
-                            style = MaterialTheme.typography.bodySmall,
+                            "Nenhum lançamento ainda. Toque em + Lançamento para cadastrar.",
+                            modifier = Modifier.animateItem().padding(horizontal = 16.dp),
                         )
                     }
-                    Text(formatarCentavos(l.valorCentavos))
+                }
+                items(estado.lancamentos, key = { "l${it.id}" }) { l ->
+                    Row(
+                        Modifier
+                            .animateItem()
+                            .fillMaxWidth()
+                            .clickable { onEditarLancamento(l.id) }
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(l.descricao.ifBlank { l.natureza.rotulo() })
+                            Text(
+                                "${l.data.format(formatoData)} · comp. ${Competencia(l.competencia)}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Text(formatarCentavos(l.valorCentavos))
+                    }
                 }
             }
             item { Spacer(Modifier.height(88.dp)) } // espaço para o botão flutuante não cobrir o último item
+        }
+    }
+}
+
+/** Cabeçalho tocável de uma seção recolhível (accordion) da tela inicial. */
+@Composable
+private fun CabecalhoSecao(
+    titulo: String,
+    aberta: Boolean,
+    onAlternar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val giro by animateFloatAsState(if (aberta) 0f else -90f, label = "seta")
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(
+            Modifier
+                .clickable(
+                    onClickLabel = if (aberta) "Recolher" else "Expandir",
+                    role = Role.Button,
+                    onClick = onAlternar,
+                )
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                "▾",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.size(24.dp).rotate(giro),
+            )
         }
     }
 }
