@@ -36,6 +36,7 @@ import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.data.LancamentoEntity
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.LinhaExtrato
+import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.formatarCentavos
 import java.time.format.DateTimeFormatter
 
@@ -47,6 +48,16 @@ fun formatarComSinal(centavos: Long): String = when {
     centavos > 0 -> "+" + formatarCentavos(centavos)
     centavos < 0 -> "−" + formatarCentavos(-centavos)
     else -> formatarCentavos(0)
+}
+
+/** O que significa o saldo de cada tipo de conta, para não confundir dívida com dinheiro disponível. */
+private fun TipoConta.legendaSaldo() = when (this) {
+    TipoConta.ATIVO -> "Saldo disponível"
+    TipoConta.PASSIVO -> "Saldo devedor"
+    TipoConta.EXTERNA -> "Saldo devedor"
+    TipoConta.RECEITA -> "Total recebido"
+    TipoConta.DESPESA -> "Total gasto"
+    TipoConta.PATRIMONIO_LIQUIDO -> "Saldo"
 }
 
 /** Cor do saldo: azul quando positivo, vermelho quando negativo (tom mais claro no tema escuro). */
@@ -85,7 +96,7 @@ fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit, onEditarLancamento: (Long
                 Card(Modifier.fillMaxWidth().padding(16.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            conta?.let { "${it.tipo.rotulo()} · Saldo" } ?: "Saldo",
+                            conta?.let { "${it.tipo.rotulo()} · ${it.tipo.legendaSaldo()}" } ?: "Saldo",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(

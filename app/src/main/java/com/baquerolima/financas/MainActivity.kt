@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.baquerolima.financas.ui.ContasScreen
 import com.baquerolima.financas.ui.ExtratoScreen
 import com.baquerolima.financas.ui.InicioScreen
 import com.baquerolima.financas.ui.LancamentoScreen
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
                 var cadastrando by rememberSaveable { mutableStateOf(false) }
                 var lancamentoEditado by rememberSaveable { mutableStateOf<Long?>(null) }
                 var contaExtrato by rememberSaveable { mutableStateOf<Long?>(null) }
+                var configurandoContas by rememberSaveable { mutableStateOf(false) }
                 var avisoSalvo by rememberSaveable { mutableStateOf(false) }
                 val extrato = contaExtrato
                 val fecharCadastro = {
@@ -55,6 +57,8 @@ class MainActivity : ComponentActivity() {
                             fecharCadastro()
                         },
                     )
+                } else if (configurandoContas) {
+                    ContasScreen(onVoltar = { configurandoContas = false })
                 } else if (extrato != null) {
                     ExtratoScreen(
                         contaId = extrato,
@@ -69,6 +73,7 @@ class MainActivity : ComponentActivity() {
                         avisoSalvo = avisoSalvo,
                         onAvisoMostrado = { avisoSalvo = false },
                         temaEscuro = escuro,
+                        onConfigurarContas = { configurandoContas = true },
                         onAlternarTema = {
                             temaEscolhido = !escuro
                             preferenciaTema.gravar(!escuro)

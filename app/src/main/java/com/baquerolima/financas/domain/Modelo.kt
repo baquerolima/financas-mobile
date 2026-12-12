@@ -3,8 +3,12 @@ package com.baquerolima.financas.domain
 /** Natureza econômica do lançamento. Transferências ficam fora dos totais de despesa/renda. */
 enum class Natureza { RENDA, DESPESA, INVESTIMENTO, TRANSFERENCIA }
 
-/** Tipo contábil da conta. Cartão de crédito é uma conta de PASSIVO. */
-enum class TipoConta { ATIVO, PASSIVO, RECEITA, DESPESA, PATRIMONIO_LIQUIDO }
+/**
+ * Tipo contábil da conta. Cartão de crédito é uma conta de PASSIVO.
+ * EXTERNA é uma conta de terceiros (pessoa, empresa) e se comporta como PASSIVO no saldo.
+ * O nome do enum é o que fica gravado no banco: não renomear os existentes.
+ */
+enum class TipoConta { ATIVO, PASSIVO, EXTERNA, RECEITA, DESPESA, PATRIMONIO_LIQUIDO }
 
 /** A quem o lançamento se refere. */
 enum class Escopo { PESSOAL, FAMILIA }

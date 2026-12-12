@@ -129,8 +129,9 @@ fun validar(d: DadosFormulario): ResultadoValidacao {
  * (conta corrente) ou o Passivo (cartão) e credita-se uma conta de Despesa.
  */
 fun tiposSugeridos(natureza: Natureza): Pair<Set<TipoConta>, Set<TipoConta>> = when (natureza) {
-    Natureza.DESPESA -> setOf(TipoConta.ATIVO, TipoConta.PASSIVO) to setOf(TipoConta.DESPESA)
+    Natureza.DESPESA -> setOf(TipoConta.ATIVO, TipoConta.PASSIVO, TipoConta.EXTERNA) to setOf(TipoConta.DESPESA)
     Natureza.RENDA -> setOf(TipoConta.RECEITA) to setOf(TipoConta.ATIVO)
     Natureza.INVESTIMENTO -> setOf(TipoConta.ATIVO) to setOf(TipoConta.ATIVO)
-    Natureza.TRANSFERENCIA -> setOf(TipoConta.ATIVO, TipoConta.PASSIVO) to setOf(TipoConta.ATIVO, TipoConta.PASSIVO)
+    Natureza.TRANSFERENCIA -> setOf(TipoConta.ATIVO, TipoConta.PASSIVO, TipoConta.EXTERNA) to
+        setOf(TipoConta.ATIVO, TipoConta.PASSIVO, TipoConta.EXTERNA)
 }

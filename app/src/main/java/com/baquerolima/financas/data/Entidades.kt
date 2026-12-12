@@ -1,5 +1,6 @@
 package com.baquerolima.financas.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -16,6 +17,8 @@ data class ContaEntity(
     val nome: String,
     val tipo: TipoConta,
     val ativa: Boolean = true,
+    /** Oculta não aparece na seção Contas do início, mas segue disponível nos lançamentos e no saldo. */
+    @ColumnInfo(defaultValue = "0") val oculta: Boolean = false,
 )
 
 /** Categoria com subcategorias: uma subcategoria aponta para a categoria pai. */
