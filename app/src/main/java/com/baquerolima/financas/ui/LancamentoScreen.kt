@@ -87,7 +87,7 @@ private const val NOVO = -1L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
+fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Long? = null) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: LancamentoViewModel =
         viewModel(factory = viewModelFactory { initializer { LancamentoViewModel(app.repositorio) } })
@@ -95,6 +95,11 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
     val contas by vm.contas.collectAsStateWithLifecycle()
     val categorias by vm.categorias.collectAsStateWithLifecycle()
 
+    // Com id, abre preenchido para editar; sem id (botão + Lançamento), garante formulário vazio.
+    LaunchedEffect(lancamentoId) {
+        if (lancamentoId != null) vm.editar(lancamentoId)
+        else if (vm.form.value.editandoId != null) vm.limpar()
+    }
     LaunchedEffect(f.salvo) {
         if (f.salvo) {
             vm.limpar()
@@ -119,7 +124,7 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Novo lançamento") },
+                title = { Text(if (lancamentoId != null) "Editar lançamento" else "Novo lançamento") },
                 navigationIcon = { IconButton(onClick = voltar) { Text("←", style = MaterialTheme.typography.titleLarge) } },
             )
         },
@@ -230,7 +235,7 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit) {
             }
 
             Spacer(Modifier.height(4.dp))
-            Button(onClick = vm::salvar, enabled = !f.salvando, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = vm::salvar, enabled = !f.salvando && !f.carregando, modifier = Modifier.fillMaxWidth()) {
                 Text("Salvar")
             }
             Spacer(Modifier.height(16.dp))
