@@ -96,9 +96,9 @@ fun InicioScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        // Cada seção abre e fecha tocando no cabeçalho; o estado sobrevive a rotação e à volta de outras telas.
-        var contasAbertas by rememberSaveable { mutableStateOf(true) }
-        var lancamentosAbertos by rememberSaveable { mutableStateOf(true) }
+        // Cada seção abre e fecha tocando no cabeçalho; começam fechadas; o estado sobrevive à rotação e à volta de outras telas.
+        var contasAbertas by rememberSaveable { mutableStateOf(false) }
+        var lancamentosAbertos by rememberSaveable { mutableStateOf(false) }
         LazyColumn(modifier = Modifier.padding(padding)) {
             item(key = "cab_contas") {
                 CabecalhoSecao(
