@@ -78,6 +78,7 @@ fun Natureza.rotulo() = when (this) {
 fun TipoConta.rotulo() = when (this) {
     TipoConta.ATIVO -> "Ativo"
     TipoConta.PASSIVO -> "Passivo"
+    TipoConta.EXTERNA -> "Externa"
     TipoConta.RECEITA -> "Receita"
     TipoConta.DESPESA -> "Despesa"
     TipoConta.PATRIMONIO_LIQUIDO -> "Patrimônio líquido"

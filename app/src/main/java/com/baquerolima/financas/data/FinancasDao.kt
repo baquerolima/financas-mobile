@@ -27,6 +27,9 @@ interface FinancasDao {
     @Insert
     suspend fun inserirConta(conta: ContaEntity): Long
 
+    @Update
+    suspend fun atualizarConta(conta: ContaEntity)
+
     @Query("SELECT * FROM categorias ORDER BY nome COLLATE NOCASE")
     fun observarCategorias(): Flow<List<CategoriaEntity>>
 

@@ -27,7 +27,7 @@ class ExtratoViewModel(repositorio: Repositorio, contaId: Long) : ViewModel() {
     val estado: StateFlow<ExtratoEstado> =
         combine(repositorio.contas, repositorio.categorias, repositorio.lancamentosDaConta(contaId)) { contas, categorias, lancamentos ->
             val conta = contas.firstOrNull { it.id == contaId }
-            val linhas = conta?.let { extrato(contaId, lancamentos) { l -> l.movimento() } }.orEmpty()
+            val linhas = conta?.let { extrato(contaId, it.tipo, lancamentos) { l -> l.movimento() } }.orEmpty()
             ExtratoEstado(
                 conta = conta,
                 linhas = linhas.asReversed(),

@@ -33,8 +33,11 @@ class Repositorio(private val dao: FinancasDao) {
         }
     }
 
-    suspend fun criarConta(nome: String, tipo: TipoConta): Long =
-        dao.inserirConta(ContaEntity(nome = nome.trim(), tipo = tipo))
+    suspend fun criarConta(nome: String, tipo: TipoConta, oculta: Boolean = false): Long =
+        dao.inserirConta(ContaEntity(nome = nome.trim(), tipo = tipo, oculta = oculta))
+
+    /** Altera nome, tipo e visibilidade; os lançamentos continuam ligados à conta pelo id. */
+    suspend fun atualizarConta(conta: ContaEntity) = dao.atualizarConta(conta.copy(nome = conta.nome.trim()))
 
     suspend fun criarCategoria(nome: String, paiId: Long?): Long =
         dao.inserirCategoria(CategoriaEntity(nome = nome.trim(), paiId = paiId))

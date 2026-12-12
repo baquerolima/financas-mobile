@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +61,7 @@ fun InicioScreen(
     onAvisoMostrado: () -> Unit = {},
     temaEscuro: Boolean = false,
     onAlternarTema: () -> Unit = {},
+    onConfigurarContas: () -> Unit = {},
 ) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: InicioViewModel = viewModel(factory = viewModelFactory { initializer { InicioViewModel(app.repositorio) } })
@@ -79,6 +81,7 @@ fun InicioScreen(
             TopAppBar(
                 title = { Text("Finanças") },
                 actions = {
+                    TextButton(onClick = onConfigurarContas) { Text("Contas") }
                     // Mostra o tema para o qual o toque vai mudar.
                     IconButton(onClick = onAlternarTema) {
                         Text(
@@ -98,19 +101,20 @@ fun InicioScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         // Cada seção abre e fecha tocando no cabeçalho; começam fechadas; o estado sobrevive à rotação e à volta de outras telas.
+        val contasVisiveis = estado.contas.filterNot { it.oculta }
         var contasAbertas by rememberSaveable { mutableStateOf(false) }
         var lancamentosAbertos by rememberSaveable { mutableStateOf(false) }
         LazyColumn(modifier = Modifier.padding(padding)) {
             item(key = "cab_contas") {
                 CabecalhoSecao(
-                    titulo = "Contas (${estado.contas.size})",
+                    titulo = "Contas (${contasVisiveis.size})",
                     aberta = contasAbertas,
                     onAlternar = { contasAbertas = !contasAbertas },
                     modifier = Modifier.animateItem(),
                 )
             }
             if (contasAbertas) {
-                items(estado.contas, key = { "c${it.id}" }) { conta ->
+                items(contasVisiveis, key = { "c${it.id}" }) { conta ->
                     Row(
                         Modifier
                             .animateItem()
