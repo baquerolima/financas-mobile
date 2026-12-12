@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -123,7 +124,8 @@ fun InicioScreen(
                             Text(conta.nome)
                             Text(conta.tipo.rotulo(), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(formatarCentavos(estado.saldos[conta.id] ?: 0))
+                        val saldo = estado.saldos[conta.id] ?: 0
+                        Text(formatarCentavos(saldo), fontWeight = FontWeight.Bold, color = corDoSaldo(saldo))
                         Text("  ›", style = MaterialTheme.typography.titleMedium)
                     }
                 }
@@ -163,7 +165,7 @@ fun InicioScreen(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                        Text(formatarCentavos(l.valorCentavos))
+                        Text(formatarCentavos(l.valorCentavos), fontWeight = FontWeight.Bold)
                     }
                 }
             }

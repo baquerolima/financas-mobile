@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,17 @@ fun formatarComSinal(centavos: Long): String = when {
     centavos > 0 -> "+" + formatarCentavos(centavos)
     centavos < 0 -> "−" + formatarCentavos(-centavos)
     else -> formatarCentavos(0)
+}
+
+/** Cor do saldo: azul quando positivo, vermelho quando negativo (tom mais claro no tema escuro). */
+@Composable
+fun corDoSaldo(centavos: Long): Color {
+    val escuro = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return when {
+        centavos > 0 -> if (escuro) Color(0xFF64B5F6) else Color(0xFF1565C0)
+        centavos < 0 -> if (escuro) Color(0xFFEF5350) else Color(0xFFC62828)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,7 +91,8 @@ fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit, onEditarLancamento: (Long
                         Text(
                             formatarCentavos(estado.saldoCentavos),
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
+                            color = corDoSaldo(estado.saldoCentavos),
                         )
                         Text(
                             "${estado.linhas.size} lançamento(s)",
@@ -140,12 +153,13 @@ private fun LinhaDoExtrato(linha: LinhaExtrato<LancamentoEntity>, estado: Extrat
                 formatarComSinal(linha.valorCentavos),
                 // Cor pelo fluxo real: vermelho quando o valor saiu da conta, verde quando entrou.
                 color = if (saiu) MaterialTheme.colorScheme.error else verde,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
             )
             Text(
                 "saldo ${formatarCentavos(linha.saldoAposCentavos)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold,
+                color = corDoSaldo(linha.saldoAposCentavos),
             )
         }
     }
