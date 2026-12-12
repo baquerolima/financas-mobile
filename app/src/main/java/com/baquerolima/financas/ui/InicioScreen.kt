@@ -15,6 +15,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -46,6 +49,8 @@ fun InicioScreen(
     onEditarLancamento: (Long) -> Unit,
     avisoSalvo: Boolean = false,
     onAvisoMostrado: () -> Unit = {},
+    temaEscuro: Boolean = false,
+    onAlternarTema: () -> Unit = {},
 ) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: InicioViewModel = viewModel(factory = viewModelFactory { initializer { InicioViewModel(app.repositorio) } })
@@ -61,7 +66,23 @@ fun InicioScreen(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Finanças") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Finanças") },
+                actions = {
+                    // Mostra o tema para o qual o toque vai mudar.
+                    IconButton(onClick = onAlternarTema) {
+                        Text(
+                            if (temaEscuro) "☀️" else "🌙",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics {
+                                contentDescription = if (temaEscuro) "Usar tema claro" else "Usar tema escuro"
+                            },
+                        )
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(onClick = onNovoLancamento) { Text("+ Lançamento") }
         },
