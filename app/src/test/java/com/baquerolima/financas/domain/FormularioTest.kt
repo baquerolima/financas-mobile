@@ -37,6 +37,13 @@ class FormularioTest {
         assertEquals("12/2026", competenciaDe(LocalDate.of(2026, 12, 10)).toString())
     }
 
+    @Test fun competenciaAnteriorEProxima() {
+        assertEquals("11/2026", Competencia.de(12, 2026).anterior().toString())
+        assertEquals("12/2025", Competencia.de(1, 2026).anterior().toString())
+        assertEquals("01/2027", Competencia.de(12, 2026).proxima().toString())
+        assertEquals("07/2026", Competencia.de(6, 2026).proxima().toString())
+    }
+
     private val base = DadosFormulario(
         valor = "45,90",
         data = LocalDate.of(2026, 12, 10),
