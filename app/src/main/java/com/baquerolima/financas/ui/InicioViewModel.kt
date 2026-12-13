@@ -8,6 +8,9 @@ import com.baquerolima.financas.data.OrcamentoEntity
 import com.baquerolima.financas.data.LancamentoEntity
 import com.baquerolima.financas.data.Repositorio
 import com.baquerolima.financas.domain.Competencia
+import com.baquerolima.financas.domain.ContaResumo
+import com.baquerolima.financas.domain.ResumoDisponivel
+import com.baquerolima.financas.domain.montarResumoDisponivel
 import com.baquerolima.financas.domain.GastoCategorizado
 import com.baquerolima.financas.domain.LinhaOrcamento
 import com.baquerolima.financas.domain.competenciaDe
@@ -29,6 +32,8 @@ data class InicioEstado(
     val contas: List<ContaEntity> = emptyList(),
     val lancamentos: List<LancamentoEntity> = emptyList(),
     val saldos: Map<Long, Long> = emptyMap(),
+    /** Cards do topo: conta corrente, Futuro, cartão e o saldo disponível da competência. */
+    val resumo: ResumoDisponivel = montarResumoDisponivel(emptyList(), emptyMap()),
     /** Orçado vs. realizado da competência, por categoria principal. */
     val orcamento: List<LinhaOrcamento> = emptyList(),
     /** Categorias principais, para escolher onde definir uma meta. */
@@ -57,11 +62,13 @@ class InicioViewModel(private val repositorio: Repositorio) : ViewModel() {
             val comp = metas.competencia
             val doMes = lancamentos.filter { it.competencia == comp.aaaamm }
             val movimentos = doMes.map { it.movimento() }
+            val saldos = contas.associate { it.id to saldoCentavos(it.id, it.tipo, movimentos) }
             InicioEstado(
                 competencia = comp,
                 contas = contas,
                 lancamentos = doMes,
-                saldos = contas.associate { it.id to saldoCentavos(it.id, it.tipo, movimentos) },
+                saldos = saldos,
+                resumo = montarResumoDisponivel(contas.map { ContaResumo(it.id, it.nome, it.tipo) }, saldos),
                 orcamento = montarOrcamento(
                     metas = metas.lista.associate { it.categoriaId to it.valorCentavos },
                     gastos = doMes.map { GastoCategorizado(it.categoriaId, it.natureza, it.valorCentavos) },
