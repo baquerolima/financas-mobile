@@ -47,7 +47,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.formatarCentavos
+import com.baquerolima.financas.domain.totaisOrcamento
 import java.time.format.DateTimeFormatter
+
+/** Marca de "criando meta nova" em metaEditada (ids de categoria são sempre positivos). */
+private const val NOVA_META = -1L
 
 private val formatoData = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
@@ -104,7 +108,29 @@ fun InicioScreen(
         val contasVisiveis = estado.contas.filterNot { it.oculta }
         var contasAbertas by rememberSaveable { mutableStateOf(false) }
         var lancamentosAbertos by rememberSaveable { mutableStateOf(false) }
+        var orcamentosAbertos by rememberSaveable { mutableStateOf(false) }
         var escolhendoCompetencia by rememberSaveable { mutableStateOf(false) }
+        // Meta em edição: null = nenhuma; NOVA_META = criando; outro valor = id da categoria editada.
+        var metaEditada by rememberSaveable { mutableStateOf<Long?>(null) }
+        metaEditada?.let { editada ->
+            val linha = estado.orcamento.firstOrNull { it.categoriaId == editada }
+            val comMeta = estado.orcamento.filter { it.orcadoCentavos != null }.map { it.categoriaId }.toSet()
+            MetaDialog(
+                competencia = estado.competencia,
+                categorias = if (editada == NOVA_META) estado.categoriasPrincipais.filter { it.id !in comMeta } else estado.categoriasPrincipais,
+                categoriaFixa = editada.takeIf { it != NOVA_META },
+                valorAtual = linha?.orcadoCentavos,
+                onSalvar = { id, valor ->
+                    vm.definirMeta(id, valor)
+                    metaEditada = null
+                },
+                onRemover = {
+                    vm.definirMeta(it, null)
+                    metaEditada = null
+                },
+                onCancelar = { metaEditada = null },
+            )
+        }
         if (escolhendoCompetencia) {
             SeletorCompetenciaDialog(
                 inicial = estado.competencia,
@@ -190,6 +216,40 @@ fun InicioScreen(
                         }
                         Text(formatarCentavos(l.valorCentavos), fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+            item(key = "cab_orcamentos") {
+                Column(Modifier.animateItem()) {
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    CabecalhoSecao(
+                        titulo = "Orçamentos (${estado.orcamento.count { it.orcadoCentavos != null }})",
+                        aberta = orcamentosAbertos,
+                        onAlternar = { orcamentosAbertos = !orcamentosAbertos },
+                    )
+                }
+            }
+            if (orcamentosAbertos) {
+                val (orcado, realizado) = totaisOrcamento(estado.orcamento)
+                if (estado.orcamento.isEmpty()) {
+                    item(key = "orc_vazio") {
+                        Text(
+                            "Nenhuma meta nem gasto de despesa/investimento em ${estado.competencia}.",
+                            modifier = Modifier.animateItem().padding(horizontal = 16.dp),
+                        )
+                    }
+                } else if (orcado > 0) {
+                    item(key = "orc_total") { ResumoOrcamento(orcado, realizado, Modifier.animateItem()) }
+                }
+                items(estado.orcamento, key = { "o${it.categoriaId}" }) { linha ->
+                    LinhaOrcamentoItem(linha, onClick = { metaEditada = linha.categoriaId }, modifier = Modifier.animateItem())
+                }
+                item(key = "orc_acoes") {
+                    AcoesOrcamento(
+                        copiarDe = estado.copiarOrcamentoDe,
+                        onNovaMeta = { metaEditada = NOVA_META },
+                        onCopiar = vm::copiarMetas,
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
             item { Spacer(Modifier.height(88.dp)) } // espaço para o botão flutuante não cobrir o último item

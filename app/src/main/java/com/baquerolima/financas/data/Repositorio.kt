@@ -1,5 +1,6 @@
 package com.baquerolima.financas.data
 
+import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.NovoLancamento
 import com.baquerolima.financas.domain.TipoConta
 
@@ -7,6 +8,28 @@ class Repositorio(private val dao: FinancasDao) {
     val lancamentos = dao.observarLancamentos()
     val contas = dao.observarContas()
     val categorias = dao.observarCategorias()
+
+    fun orcamentos(competencia: Competencia) = dao.observarOrcamentos(competencia.aaaamm)
+
+    /** Define a meta da categoria na competência; null ou zero remove a meta. */
+    suspend fun definirOrcamento(categoriaId: Long, competencia: Competencia, valorCentavos: Long?) {
+        if (valorCentavos == null || valorCentavos <= 0) dao.apagarOrcamento(categoriaId, competencia.aaaamm)
+        else dao.gravarOrcamentos(listOf(OrcamentoEntity(categoriaId, competencia.aaaamm, valorCentavos)))
+    }
+
+    /** Competência anterior mais recente que tem metas, para oferecer copiar. */
+    suspend fun competenciaAnteriorComOrcamento(competencia: Competencia): Competencia? =
+        dao.competenciaAnteriorComOrcamento(competencia.aaaamm)?.let { Competencia(it) }
+
+    /** Copia as metas de [origem] para [destino], sem sobrescrever as que o destino já tem. */
+    suspend fun copiarOrcamentos(origem: Competencia, destino: Competencia) {
+        val existentes = dao.listarOrcamentos(destino.aaaamm).map { it.categoriaId }.toSet()
+        dao.gravarOrcamentos(
+            dao.listarOrcamentos(origem.aaaamm)
+                .filter { it.categoriaId !in existentes }
+                .map { it.copy(competencia = destino.aaaamm) },
+        )
+    }
 
     fun lancamentosDaConta(contaId: Long) = dao.observarLancamentosDaConta(contaId)
 

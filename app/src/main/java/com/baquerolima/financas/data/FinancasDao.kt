@@ -2,6 +2,7 @@ package com.baquerolima.financas.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -50,4 +51,20 @@ interface FinancasDao {
 
     @Query("SELECT * FROM categorias WHERE id = :id")
     suspend fun buscarCategoria(id: Long): CategoriaEntity?
+
+    @Query("SELECT * FROM orcamentos WHERE competencia = :competencia")
+    fun observarOrcamentos(competencia: Int): Flow<List<OrcamentoEntity>>
+
+    @Query("SELECT * FROM orcamentos WHERE competencia = :competencia")
+    suspend fun listarOrcamentos(competencia: Int): List<OrcamentoEntity>
+
+    /** Competência mais recente antes de [competencia] que tem alguma meta, ou null. */
+    @Query("SELECT MAX(competencia) FROM orcamentos WHERE competencia < :competencia")
+    suspend fun competenciaAnteriorComOrcamento(competencia: Int): Int?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun gravarOrcamentos(orcamentos: List<OrcamentoEntity>)
+
+    @Query("DELETE FROM orcamentos WHERE categoriaId = :categoriaId AND competencia = :competencia")
+    suspend fun apagarOrcamento(categoriaId: Long, competencia: Int)
 }
