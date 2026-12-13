@@ -1,6 +1,8 @@
 package com.baquerolima.financas.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -95,6 +97,13 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
     val f by vm.form.collectAsStateWithLifecycle()
     val contas by vm.contas.collectAsStateWithLifecycle()
     val categorias by vm.categorias.collectAsStateWithLifecycle()
+    val importacao: ImportacaoViewModel =
+        viewModel(factory = viewModelFactory { initializer { ImportacaoViewModel(app.repositorio) } })
+    val estadoImportacao by importacao.estado.collectAsStateWithLifecycle()
+    val resolver = LocalContext.current.contentResolver
+    val escolherCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importacao.ler { resolver.openInputStream(uri)?.use { it.readBytes() } }
+    }
 
     // Com id, abre preenchido para editar; sem id (botão + Lançamento), garante formulário vazio.
     LaunchedEffect(lancamentoId) {
@@ -127,6 +136,12 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
             TopAppBar(
                 title = { Text(if (lancamentoId != null) "Editar lançamento" else "Novo lançamento") },
                 navigationIcon = { IconButton(onClick = voltar) { Text("←", style = MaterialTheme.typography.titleLarge) } },
+                actions = {
+                    // Importar faz sentido só no cadastro novo, não ao editar um lançamento.
+                    if (lancamentoId == null) {
+                        TextButton(onClick = { escolherCsv.launch(TIPOS_CSV) }) { Text("Importar CSV") }
+                    }
+                },
             )
         },
     ) { padding ->
@@ -242,6 +257,16 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
             Spacer(Modifier.height(16.dp))
         }
     }
+
+    ImportacaoCsvDialogos(
+        estado = estadoImportacao,
+        onConfirmar = importacao::confirmar,
+        onFechar = importacao::fechar,
+        onConcluir = {
+            importacao.fechar()
+            voltar()
+        },
+    )
 
     if (escolhendoData) {
         val estado = rememberDatePickerState(

@@ -1,0 +1,6 @@
+data;valor;natureza;conta_debito;conta_credito;categoria;subcategoria;descricao;competencia;recorrente;escopo
+05/03/2026;1.234,56;Despesa;Conta corrente;Despesas gerais;Moradia;Aluguel;Aluguel de março;03/2026;Sim;Família
+10/03/2026;89,90;Despesa;Cartão de crédito;Despesas gerais;Alimentação;Restaurante;Jantar;03/2026;Não;Pessoal
+01/03/2026;8.500,00;Renda;Salário;Conta corrente;Renda;Salário;Salário de março;03/2026;Sim;Pessoal
+15/03/2026;1.000,00;Investimento;Conta corrente;Investimentos;Investimentos;Aportes;Aporte mensal;03/2026;Sim;Pessoal
+20/03/2026;500,00;Transferência;Conta corrente;Cartão de crédito;;;Pagamento da fatura;03/2026;Não;Pessoal

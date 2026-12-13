@@ -1,10 +1,27 @@
 package com.baquerolima.financas.data
 
+import com.baquerolima.financas.domain.CategoriaResumo
+import com.baquerolima.financas.domain.ChaveLancamento
 import com.baquerolima.financas.domain.Competencia
+import com.baquerolima.financas.domain.ContaResumo
+import com.baquerolima.financas.domain.LinhaCsv
 import com.baquerolima.financas.domain.NovoLancamento
 import com.baquerolima.financas.domain.TipoConta
+import com.baquerolima.financas.domain.normalizarNome
+import com.baquerolima.financas.domain.tipoDeduzido
 
-class Repositorio(private val dao: FinancasDao) {
+/** Cadastros e lançamentos que já existem, no formato que a importação de CSV compara. */
+data class SituacaoAtual(
+    val contas: List<ContaResumo>,
+    val categorias: List<CategoriaResumo>,
+    val chaves: Set<ChaveLancamento>,
+)
+
+class Repositorio(
+    private val dao: FinancasDao,
+    /** Roda o bloco numa transação do banco; nos testes pode simplesmente rodar o bloco. */
+    private val emTransacao: suspend (suspend () -> Unit) -> Unit = { it() },
+) {
     val lancamentos = dao.observarLancamentos()
     val contas = dao.observarContas()
     val categorias = dao.observarCategorias()
@@ -85,6 +102,64 @@ class Repositorio(private val dao: FinancasDao) {
             escopo = l.escopo,
         )
         if (id == null) dao.inserirLancamento(entidade) else dao.atualizarLancamento(entidade)
+    }
+
+    /** Contas, categorias e lançamentos atuais, para pré-visualizar uma importação. */
+    suspend fun situacaoAtual(): SituacaoAtual {
+        val contas = dao.listarContas()
+        val nomeConta = contas.associate { it.id to it.nome }
+        val categorias = dao.listarCategorias()
+        val nomeCategoria = categorias.associate { it.id to it.nome }
+        return SituacaoAtual(
+            contas = contas.map { ContaResumo(it.id, it.nome, it.tipo) },
+            categorias = categorias.map { CategoriaResumo(it.nome, it.paiId?.let(nomeCategoria::get)) },
+            chaves = dao.listarLancamentos().map {
+                ChaveLancamento.de(
+                    it.data, it.valorCentavos, it.descricao,
+                    nomeConta[it.contaDebitoId].orEmpty(), nomeConta[it.contaCreditoId].orEmpty(),
+                )
+            }.toSet(),
+        )
+    }
+
+    /**
+     * Grava as linhas importadas de uma vez (ou nada, se algo falhar). Contas, categorias e
+     * subcategorias que não existem são criadas pelo nome; contas novas ganham o tipo deduzido
+     * pela natureza (dá para mudar depois na tela de Contas).
+     */
+    suspend fun importar(linhas: List<LinhaCsv>) = emTransacao {
+        val contas = dao.listarContas().associateTo(mutableMapOf()) { normalizarNome(it.nome) to it.id }
+        val categorias = dao.listarCategorias()
+        val raizes = categorias.filter { it.paiId == null }
+            .associateTo(mutableMapOf()) { normalizarNome(it.nome) to it.id }
+        val subs = categorias.filter { it.paiId != null }
+            .associateTo(mutableMapOf()) { (it.paiId!! to normalizarNome(it.nome)) to it.id }
+
+        suspend fun conta(nome: String, linha: LinhaCsv, debito: Boolean): Long =
+            contas.getOrPut(normalizarNome(nome)) { criarConta(nome, tipoDeduzido(nome, linha.natureza, debito)) }
+
+        suspend fun categoria(l: LinhaCsv): Long? {
+            val nomeCat = l.categoria ?: return null
+            val pai = raizes.getOrPut(normalizarNome(nomeCat)) { criarCategoria(nomeCat, null) }
+            val nomeSub = l.subcategoria ?: return pai
+            return subs.getOrPut(pai to normalizarNome(nomeSub)) { criarCategoria(nomeSub, pai) }
+        }
+
+        val entidades = linhas.map { l ->
+            LancamentoEntity(
+                data = l.data,
+                descricao = l.descricao,
+                valorCentavos = l.valorCentavos,
+                contaDebitoId = conta(l.contaDebito, l, debito = true),
+                contaCreditoId = conta(l.contaCredito, l, debito = false),
+                categoriaId = categoria(l),
+                natureza = l.natureza,
+                competencia = l.competencia.aaaamm,
+                recorrente = l.recorrente,
+                escopo = l.escopo,
+            )
+        }
+        dao.inserirLancamentos(entidades)
     }
 
     private companion object {
