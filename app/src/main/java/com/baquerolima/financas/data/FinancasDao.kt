@@ -43,6 +43,18 @@ interface FinancasDao {
     @Insert
     suspend fun inserirLancamento(lancamento: LancamentoEntity): Long
 
+    @Insert
+    suspend fun inserirLancamentos(lancamentos: List<LancamentoEntity>)
+
+    @Query("SELECT * FROM lancamentos")
+    suspend fun listarLancamentos(): List<LancamentoEntity>
+
+    @Query("SELECT * FROM contas")
+    suspend fun listarContas(): List<ContaEntity>
+
+    @Query("SELECT * FROM categorias")
+    suspend fun listarCategorias(): List<CategoriaEntity>
+
     @Update
     suspend fun atualizarLancamento(lancamento: LancamentoEntity)
 
