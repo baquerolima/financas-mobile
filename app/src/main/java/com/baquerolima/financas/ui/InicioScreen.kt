@@ -45,7 +45,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.baquerolima.financas.FinancasApp
+import com.baquerolima.financas.domain.CartaoSaldo
 import com.baquerolima.financas.domain.Competencia
+import com.baquerolima.financas.domain.ResumoDisponivel
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.baquerolima.financas.domain.formatarCentavos
 import com.baquerolima.financas.domain.totaisOrcamento
 import java.time.format.DateTimeFormatter
@@ -149,6 +155,9 @@ fun InicioScreen(
                     onProxima = { vm.escolherCompetencia(estado.competencia.proxima()) },
                     onEscolher = { escolhendoCompetencia = true },
                 )
+            }
+            item(key = "resumo") {
+                CardsDisponivel(estado.resumo, estado.competencia, onAbrirConta)
             }
             item(key = "cab_contas") {
                 CabecalhoSecao(
@@ -295,6 +304,79 @@ private fun BarraCompetencia(
         IconButton(onClick = onProxima, modifier = Modifier.semantics { contentDescription = "Próxima competência" }) {
             Text("›", style = MaterialTheme.typography.headlineMedium)
         }
+    }
+}
+
+/**
+ * Quatro cards em duas colunas: conta corrente, Futuro, cartão de crédito e o saldo disponível
+ * (soma dos três, com o cartão diminuindo). Todos só com a movimentação da competência escolhida.
+ */
+@Composable
+private fun CardsDisponivel(resumo: ResumoDisponivel, competencia: Competencia, onAbrirConta: (Long) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CardConta(resumo.contaCorrente, onAbrirConta, Modifier.weight(1f))
+            CardConta(resumo.futuro, onAbrirConta, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CardConta(resumo.cartao, onAbrirConta, Modifier.weight(1f))
+            CardValor(
+                titulo = "Disponível em $competencia",
+                legenda = "Soma das 3 contas",
+                valor = resumo.disponivelCentavos,
+                destaque = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardConta(c: CartaoSaldo, onAbrirConta: (Long) -> Unit, modifier: Modifier) {
+    CardValor(
+        titulo = c.nome,
+        legenda = if (c.contaId == null) "Conta não cadastrada" else null,
+        valor = c.saldoCentavos,
+        destaque = false,
+        modifier = modifier,
+        onClick = c.contaId?.let { id -> { onAbrirConta(id) } },
+    )
+}
+
+@Composable
+private fun CardValor(
+    titulo: String,
+    legenda: String?,
+    valor: Long,
+    destaque: Boolean,
+    modifier: Modifier,
+    onClick: (() -> Unit)? = null,
+) {
+    val cores = if (destaque) {
+        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    } else {
+        CardDefaults.cardColors()
+    }
+    val conteudo: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            Text(titulo, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+            Text(
+                formatarCentavos(valor),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = corDoSaldo(valor),
+                maxLines = 1,
+            )
+            legenda?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+    if (onClick != null) {
+        Card(onClick = onClick, colors = cores, modifier = modifier.fillMaxHeight()) { conteudo() }
+    } else {
+        Card(colors = cores, modifier = modifier.fillMaxHeight()) { conteudo() }
     }
 }
 
