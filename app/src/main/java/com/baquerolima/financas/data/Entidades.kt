@@ -60,3 +60,16 @@ data class LancamentoEntity(
 ) {
     fun movimento() = Movimento(contaDebitoId, contaCreditoId, valorCentavos)
 }
+
+/** Valor-meta de gasto de uma categoria principal numa competência (AAAAMM). */
+@Entity(
+    tableName = "orcamentos",
+    primaryKeys = ["categoriaId", "competencia"],
+    foreignKeys = [ForeignKey(entity = CategoriaEntity::class, parentColumns = ["id"], childColumns = ["categoriaId"])],
+    indices = [Index("competencia")],
+)
+data class OrcamentoEntity(
+    val categoriaId: Long,
+    val competencia: Int,
+    val valorCentavos: Long,
+)

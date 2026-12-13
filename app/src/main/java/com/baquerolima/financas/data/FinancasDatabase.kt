@@ -17,8 +17,8 @@ class Conversores {
 }
 
 @Database(
-    entities = [ContaEntity::class, CategoriaEntity::class, LancamentoEntity::class],
-    version = 3,
+    entities = [ContaEntity::class, CategoriaEntity::class, LancamentoEntity::class, OrcamentoEntity::class],
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Conversores::class)
@@ -28,7 +28,7 @@ abstract class FinancasDatabase : RoomDatabase() {
     companion object {
         fun criar(context: Context): FinancasDatabase =
             Room.databaseBuilder(context, FinancasDatabase::class.java, "financas.db")
-                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3)
+                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4)
                 .build()
 
         /**
@@ -47,6 +47,18 @@ abstract class FinancasDatabase : RoomDatabase() {
         val MIGRACAO_2_3 = object : Migration(2, 3) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("ALTER TABLE contas ADD COLUMN oculta INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** Versão 4: metas de gasto (orçamentos) por categoria e competência. */
+        val MIGRACAO_3_4 = object : Migration(3, 4) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `orcamentos` (`categoriaId` INTEGER NOT NULL, `competencia` INTEGER NOT NULL, " +
+                        "`valorCentavos` INTEGER NOT NULL, PRIMARY KEY(`categoriaId`, `competencia`), " +
+                        "FOREIGN KEY(`categoriaId`) REFERENCES `categorias`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+                )
+                connection.execSQL("CREATE INDEX IF NOT EXISTS `index_orcamentos_competencia` ON `orcamentos` (`competencia`)")
             }
         }
     }
