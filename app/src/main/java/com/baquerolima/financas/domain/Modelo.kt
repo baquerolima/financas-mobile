@@ -28,6 +28,12 @@ value class Competencia(val aaaamm: Int) {
 
     override fun toString(): String = "%02d/%04d".format(mes, ano)
 
+    /** Mês anterior (12/2025 vem antes de 01/2026). */
+    fun anterior(): Competencia = if (mes == 1) de(12, ano - 1) else de(mes - 1, ano)
+
+    /** Mês seguinte (01/2027 vem depois de 12/2026). */
+    fun proxima(): Competencia = if (mes == 12) de(1, ano + 1) else de(mes + 1, ano)
+
     companion object {
         fun de(mes: Int, ano: Int) = Competencia(ano * 100 + mes)
 

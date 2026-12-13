@@ -104,7 +104,26 @@ fun InicioScreen(
         val contasVisiveis = estado.contas.filterNot { it.oculta }
         var contasAbertas by rememberSaveable { mutableStateOf(false) }
         var lancamentosAbertos by rememberSaveable { mutableStateOf(false) }
+        var escolhendoCompetencia by rememberSaveable { mutableStateOf(false) }
+        if (escolhendoCompetencia) {
+            SeletorCompetenciaDialog(
+                inicial = estado.competencia,
+                onConfirmar = {
+                    vm.escolherCompetencia(it)
+                    escolhendoCompetencia = false
+                },
+                onCancelar = { escolhendoCompetencia = false },
+            )
+        }
         LazyColumn(modifier = Modifier.padding(padding)) {
+            item(key = "competencia") {
+                BarraCompetencia(
+                    competencia = estado.competencia,
+                    onAnterior = { vm.escolherCompetencia(estado.competencia.anterior()) },
+                    onProxima = { vm.escolherCompetencia(estado.competencia.proxima()) },
+                    onEscolher = { escolhendoCompetencia = true },
+                )
+            }
             item(key = "cab_contas") {
                 CabecalhoSecao(
                     titulo = "Contas (${contasVisiveis.size})",
@@ -148,7 +167,7 @@ fun InicioScreen(
                 if (estado.lancamentos.isEmpty()) {
                     item(key = "vazio") {
                         Text(
-                            "Nenhum lançamento ainda. Toque em + Lançamento para cadastrar.",
+                            "Nenhum lançamento na competência ${estado.competencia}.",
                             modifier = Modifier.animateItem().padding(horizontal = 16.dp),
                         )
                     }
@@ -174,6 +193,47 @@ fun InicioScreen(
                 }
             }
             item { Spacer(Modifier.height(88.dp)) } // espaço para o botão flutuante não cobrir o último item
+        }
+    }
+}
+
+/**
+ * Barra da competência que filtra a tela inicial: as setas trocam de mês e o toque no meio
+ * abre as rodas de mês/ano.
+ */
+@Composable
+private fun BarraCompetencia(
+    competencia: Competencia,
+    onAnterior: () -> Unit,
+    onProxima: () -> Unit,
+    onEscolher: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onAnterior, modifier = Modifier.semantics { contentDescription = "Competência anterior" }) {
+            Text("‹", style = MaterialTheme.typography.headlineMedium)
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.weight(1f),
+        ) {
+            Column(
+                Modifier
+                    .clickable(onClickLabel = "Escolher competência", role = Role.Button, onClick = onEscolher)
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Competência", style = MaterialTheme.typography.labelMedium)
+                Text(competencia.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+        }
+        IconButton(onClick = onProxima, modifier = Modifier.semantics { contentDescription = "Próxima competência" }) {
+            Text("›", style = MaterialTheme.typography.headlineMedium)
         }
     }
 }
