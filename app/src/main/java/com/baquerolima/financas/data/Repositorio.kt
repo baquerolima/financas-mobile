@@ -88,7 +88,15 @@ class Repositorio(
 
     /** Grava um lançamento novo ou, com [id], substitui os dados de um já existente. */
     suspend fun salvar(l: NovoLancamento, id: Long? = null) {
-        val entidade = LancamentoEntity(
+        val entidade = entidade(l, id)
+        if (id == null) dao.inserirLancamento(entidade) else dao.atualizarLancamento(entidade)
+    }
+
+    /** Grava vários lançamentos novos de uma vez (ex.: as parcelas de uma compra no cartão). */
+    suspend fun salvarTodos(lancamentos: List<NovoLancamento>) =
+        dao.inserirLancamentos(lancamentos.map { entidade(it, null) })
+
+    private fun entidade(l: NovoLancamento, id: Long?) = LancamentoEntity(
             id = id ?: 0,
             data = l.data,
             descricao = l.descricao,
@@ -101,8 +109,6 @@ class Repositorio(
             recorrente = l.recorrente,
             escopo = l.escopo,
         )
-        if (id == null) dao.inserirLancamento(entidade) else dao.atualizarLancamento(entidade)
-    }
 
     /** Contas, categorias e lançamentos atuais, para pré-visualizar uma importação. */
     suspend fun situacaoAtual(): SituacaoAtual {
