@@ -12,7 +12,10 @@ import com.baquerolima.financas.domain.Escopo
 import com.baquerolima.financas.domain.Natureza
 import com.baquerolima.financas.domain.ResultadoValidacao
 import com.baquerolima.financas.domain.TipoConta
+import com.baquerolima.financas.domain.OPCOES_PARCELAS
 import com.baquerolima.financas.domain.competenciaDe
+import com.baquerolima.financas.domain.ehCartaoDeCredito
+import com.baquerolima.financas.domain.parcelar
 import com.baquerolima.financas.domain.separarCategoria
 import com.baquerolima.financas.domain.tiposSugeridos
 import com.baquerolima.financas.domain.validar
@@ -45,6 +48,9 @@ data class FormularioEstado(
     val competenciaEditada: Boolean = false,
     val recorrente: Boolean = false,
     val escopo: Escopo = Escopo.PESSOAL,
+    /** Compra parcelada no cartão: só vale quando a conta de débito é um cartão de crédito. */
+    val parcelado: Boolean = false,
+    val parcelas: Int = OPCOES_PARCELAS.first(),
     val erros: Map<Campo, String> = emptyMap(),
     val salvando: Boolean = false,
     val salvo: Boolean = false,
@@ -78,6 +84,12 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
     fun descricao(v: String) = alterar { it.copy(descricao = v) }
     fun recorrente(v: Boolean) = alterar { it.copy(recorrente = v) }
     fun escopo(v: Escopo) = alterar { it.copy(escopo = v) }
+    fun parcelado(v: Boolean) = alterar { it.copy(parcelado = v) }
+    fun parcelas(v: Int) = alterar { it.copy(parcelas = v) }
+
+    /** Mostra "Compra parcelada" só no cadastro novo e com um cartão de crédito como conta de débito. */
+    fun podeParcelar(f: FormularioEstado, lista: List<ContaEntity>): Boolean =
+        f.editandoId == null && ehCartaoDeCredito(lista.firstOrNull { it.id == f.contaDebitoId }?.nome)
 
     fun data(v: LocalDate) = alterar {
         if (it.competenciaEditada) it.copy(data = v)
@@ -184,8 +196,10 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
             is ResultadoValidacao.Erros -> _form.update { it.copy(erros = resultado.erros) }
             is ResultadoValidacao.Ok -> {
                 _form.update { it.copy(salvando = true) }
+                val parcelas = if (f.parcelado && podeParcelar(f, contas.value)) f.parcelas else 1
                 viewModelScope.launch {
-                    repositorio.salvar(resultado.lancamento, f.editandoId)
+                    if (parcelas > 1) repositorio.salvarTodos(parcelar(resultado.lancamento, parcelas))
+                    else repositorio.salvar(resultado.lancamento, f.editandoId)
                     _form.update { it.copy(salvando = false, salvo = true) }
                 }
             }

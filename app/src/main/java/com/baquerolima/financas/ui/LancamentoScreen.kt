@@ -61,9 +61,13 @@ import com.baquerolima.financas.data.ContaEntity
 import com.baquerolima.financas.domain.Campo
 import com.baquerolima.financas.domain.Escopo
 import com.baquerolima.financas.domain.Natureza
+import com.baquerolima.financas.domain.OPCOES_PARCELAS
 import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.competenciaDe
+import com.baquerolima.financas.domain.dividirValor
+import com.baquerolima.financas.domain.formatarCentavos
 import com.baquerolima.financas.domain.parseCompetencia
+import com.baquerolima.financas.domain.parseValorCentavos
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -233,6 +237,38 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
                 onEscolher = { if (it == NOVO) novaContaLado = LadoConta.CREDITO else vm.conta(LadoConta.CREDITO, it) },
                 erro = f.erros[Campo.CONTA_CREDITO],
             )
+            if (vm.podeParcelar(f, contas)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Compra parcelada", modifier = Modifier.weight(1f))
+                    Switch(checked = f.parcelado, onCheckedChange = vm::parcelado)
+                }
+                if (f.parcelado) {
+                    Seletor(
+                        rotulo = "Número de parcelas",
+                        opcoes = OPCOES_PARCELAS.map { it.toLong() to "${it}x" },
+                        selecionado = f.parcelas.toLong(),
+                        onEscolher = { vm.parcelas(it.toInt()) },
+                    )
+                    val total = parseValorCentavos(f.valor)
+                    val inicio = parseCompetencia(f.competencia)
+                    if (total != null && inicio != null) {
+                        val valores = dividirValor(total, f.parcelas)
+                        var fim = inicio
+                        repeat(f.parcelas - 1) { fim = fim.proxima() }
+                        val resumo = if (valores.first() == valores.last()) {
+                            "${f.parcelas}x de ${formatarCentavos(valores.first())}"
+                        } else {
+                            "${f.parcelas}x: ${formatarCentavos(valores.first())} nas primeiras, " +
+                                "${formatarCentavos(valores.last())} nas demais"
+                        }
+                        Text(
+                            "$resumo, competências $inicio a $fim",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
 
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
