@@ -219,7 +219,7 @@ fun InicioScreen(
                         Column(Modifier.weight(1f)) {
                             Text(l.descricao.ifBlank { l.natureza.rotulo() })
                             Text(
-                                "${l.data.format(formatoData)} · comp. ${Competencia(l.competencia)}",
+                                l.data.format(formatoData),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -325,7 +325,7 @@ private fun CardsDisponivel(resumo: ResumoDisponivel, competencia: Competencia, 
             CardConta(resumo.cartao, onAbrirConta, Modifier.weight(1f))
             CardValor(
                 titulo = "Disponível em $competencia",
-                legenda = "Soma das 3 contas",
+                legenda = null,
                 valor = resumo.disponivelCentavos,
                 destaque = true,
                 modifier = Modifier.weight(1f),
