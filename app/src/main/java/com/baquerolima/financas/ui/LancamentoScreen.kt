@@ -59,6 +59,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.data.ContaEntity
 import com.baquerolima.financas.domain.Campo
+import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.Escopo
 import com.baquerolima.financas.domain.Natureza
 import com.baquerolima.financas.domain.OPCOES_PARCELAS
@@ -253,7 +254,7 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
                     val inicio = parseCompetencia(f.competencia)
                     if (total != null && inicio != null) {
                         val valores = dividirValor(total, f.parcelas)
-                        var fim = inicio
+                        var fim: Competencia = inicio
                         repeat(f.parcelas - 1) { fim = fim.proxima() }
                         val resumo = if (valores.first() == valores.last()) {
                             "${f.parcelas}x de ${formatarCentavos(valores.first())}"
