@@ -87,9 +87,9 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
     fun parcelado(v: Boolean) = alterar { it.copy(parcelado = v) }
     fun parcelas(v: Int) = alterar { it.copy(parcelas = v) }
 
-    /** Mostra "Compra parcelada" só no cadastro novo e com um cartão de crédito como conta de débito. */
+    /** Mostra "Compra parcelada" quando a conta de débito é um cartão de crédito (no cadastro e na edição). */
     fun podeParcelar(f: FormularioEstado, lista: List<ContaEntity>): Boolean =
-        f.editandoId == null && ehCartaoDeCredito(lista.firstOrNull { it.id == f.contaDebitoId }?.nome)
+        ehCartaoDeCredito(lista.firstOrNull { it.id == f.contaDebitoId }?.nome)
 
     fun data(v: LocalDate) = alterar {
         if (it.competenciaEditada) it.copy(data = v)
@@ -198,7 +198,7 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
                 _form.update { it.copy(salvando = true) }
                 val parcelas = if (f.parcelado && podeParcelar(f, contas.value)) f.parcelas else 1
                 viewModelScope.launch {
-                    if (parcelas > 1) repositorio.salvarTodos(parcelar(resultado.lancamento, parcelas))
+                    if (parcelas > 1) repositorio.salvarParcelas(parcelar(resultado.lancamento, parcelas), f.editandoId)
                     else repositorio.salvar(resultado.lancamento, f.editandoId)
                     _form.update { it.copy(salvando = false, salvo = true) }
                 }

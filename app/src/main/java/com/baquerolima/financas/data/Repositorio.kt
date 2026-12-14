@@ -92,9 +92,18 @@ class Repositorio(
         if (id == null) dao.inserirLancamento(entidade) else dao.atualizarLancamento(entidade)
     }
 
-    /** Grava vários lançamentos novos de uma vez (ex.: as parcelas de uma compra no cartão). */
-    suspend fun salvarTodos(lancamentos: List<NovoLancamento>) =
-        dao.inserirLancamentos(lancamentos.map { entidade(it, null) })
+    /**
+     * Grava as parcelas de uma compra no cartão, de uma vez. Com [id] (editando um lançamento já
+     * gravado), a 1ª parcela substitui esse lançamento e as demais são criadas.
+     */
+    suspend fun salvarParcelas(parcelas: List<NovoLancamento>, id: Long? = null) = emTransacao {
+        if (id == null) {
+            dao.inserirLancamentos(parcelas.map { entidade(it, null) })
+        } else {
+            dao.atualizarLancamento(entidade(parcelas.first(), id))
+            dao.inserirLancamentos(parcelas.drop(1).map { entidade(it, null) })
+        }
+    }
 
     private fun entidade(l: NovoLancamento, id: Long?) = LancamentoEntity(
             id = id ?: 0,
