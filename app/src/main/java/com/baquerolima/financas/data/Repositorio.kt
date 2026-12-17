@@ -84,6 +84,9 @@ class Repositorio(
 
     suspend fun buscarLancamento(id: Long): LancamentoEntity? = dao.buscarLancamento(id)
 
+    /** Apaga só este lançamento (numa compra parcelada, as outras parcelas continuam). */
+    suspend fun excluirLancamento(id: Long) = dao.excluirLancamento(id)
+
     suspend fun buscarCategoria(id: Long): CategoriaEntity? = dao.buscarCategoria(id)
 
     /** Grava um lançamento novo ou, com [id], substitui os dados de um já existente. */

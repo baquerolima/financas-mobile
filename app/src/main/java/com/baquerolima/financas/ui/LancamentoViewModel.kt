@@ -206,6 +206,18 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
         }
     }
 
+    /** Exclui o lançamento que está sendo editado; a tela fecha como depois de salvar. */
+    fun excluir() {
+        val f = _form.value
+        val id = f.editandoId ?: return
+        if (f.salvando) return
+        _form.update { it.copy(salvando = true) }
+        viewModelScope.launch {
+            repositorio.excluirLancamento(id)
+            _form.update { it.copy(salvando = false, salvo = true) }
+        }
+    }
+
     /** Troca a conta de cada lado pela primeira sugerida, se a atual não combinar com a natureza. */
     private fun sugerirContas(f: FormularioEstado, lista: List<ContaEntity>): FormularioEstado {
         val (tiposDebito, tiposCredito) = tiposSugeridos(f.natureza)
