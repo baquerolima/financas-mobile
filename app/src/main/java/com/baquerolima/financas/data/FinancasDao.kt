@@ -61,6 +61,9 @@ interface FinancasDao {
     @Query("SELECT * FROM lancamentos WHERE id = :id")
     suspend fun buscarLancamento(id: Long): LancamentoEntity?
 
+    @Query("DELETE FROM lancamentos WHERE id = :id")
+    suspend fun excluirLancamento(id: Long)
+
     @Query("SELECT * FROM categorias WHERE id = :id")
     suspend fun buscarCategoria(id: Long): CategoriaEntity?
 

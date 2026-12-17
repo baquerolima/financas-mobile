@@ -49,6 +49,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -93,6 +97,18 @@ fun TipoConta.rotulo() = when (this) {
 
 private const val NOVO = -1L
 
+/** Ícone de lixeira (desenho do Material "Delete"), sem depender da biblioteca de ícones. */
+private val IconeLixeira: ImageVector = ImageVector.Builder(
+    name = "Lixeira",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).addPath(
+    pathData = addPathNodes("M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"),
+    fill = SolidColor(Color.Black),
+).build()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Long? = null) {
@@ -132,6 +148,7 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
     var novaContaLado by rememberSaveable { mutableStateOf<LadoConta?>(null) }
     var novaCategoria by rememberSaveable { mutableStateOf(false) }
     var novaSubcategoria by rememberSaveable { mutableStateOf(false) }
+    var confirmandoExclusao by rememberSaveable { mutableStateOf(false) }
 
     val raizes = categorias.filter { it.paiId == null }
     val subs = categorias.filter { it.paiId != null && it.paiId == f.categoriaId }
@@ -145,6 +162,10 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
                     // Importar faz sentido só no cadastro novo, não ao editar um lançamento.
                     if (lancamentoId == null) {
                         TextButton(onClick = { escolherCsv.launch(TIPOS_CSV) }) { Text("Importar CSV") }
+                    } else {
+                        IconButton(onClick = { confirmandoExclusao = true }, enabled = !f.carregando && !f.salvando) {
+                            Icon(IconeLixeira, contentDescription = "Excluir lançamento")
+                        }
                     }
                 },
             )
@@ -304,6 +325,21 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
             voltar()
         },
     )
+
+    if (confirmandoExclusao) {
+        AlertDialog(
+            onDismissRequest = { confirmandoExclusao = false },
+            title = { Text("Excluir lançamento?") },
+            text = { Text("Esta ação não pode ser desfeita.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmandoExclusao = false
+                    vm.excluir()
+                }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmandoExclusao = false }) { Text("Cancelar") } },
+        )
+    }
 
     if (escolhendoData) {
         val estado = rememberDatePickerState(
