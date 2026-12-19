@@ -5,7 +5,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
+import com.baquerolima.financas.data.LancamentoEntity
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
@@ -39,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -115,6 +120,14 @@ fun InicioScreen(
         var contasAbertas by rememberSaveable { mutableStateOf(false) }
         var lancamentosAbertos by rememberSaveable { mutableStateOf(false) }
         var orcamentosAbertos by rememberSaveable { mutableStateOf(false) }
+        var porCategoriaAberta by rememberSaveable { mutableStateOf(false) }
+        // Chaves das categorias ("c<id>") e subcategorias ("s<id>_<sub>") abertas dentro da seção.
+        val gruposAbertos = rememberSaveable(saver = listSaver<SnapshotStateList<String>, String>({ it.toList() }, { it.toMutableStateList() })) {
+            mutableListOf<String>().toMutableStateList()
+        }
+        fun alternarGrupo(chave: String) {
+            if (!gruposAbertos.remove(chave)) gruposAbertos.add(chave)
+        }
         var escolhendoCompetencia by rememberSaveable { mutableStateOf(false) }
         // Meta em edição: null = nenhuma; NOVA_META = criando; outro valor = id da categoria editada.
         var metaEditada by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -208,22 +221,63 @@ fun InicioScreen(
                     }
                 }
                 items(estado.lancamentos, key = { "l${it.id}" }) { l ->
-                    Row(
-                        Modifier
-                            .animateItem()
-                            .fillMaxWidth()
-                            .clickable { onEditarLancamento(l.id) }
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(l.descricao.ifBlank { l.natureza.rotulo() })
-                            Text(
-                                l.data.format(formatoData),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                    LinhaLancamento(l, recuo = 16.dp, onClick = { onEditarLancamento(l.id) }, modifier = Modifier.animateItem())
+                }
+            }
+            item(key = "cab_por_categoria") {
+                Column(Modifier.animateItem()) {
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    CabecalhoSecao(
+                        titulo = "Por categoria (${estado.porCategoria.size})",
+                        aberta = porCategoriaAberta,
+                        onAlternar = { porCategoriaAberta = !porCategoriaAberta },
+                    )
+                }
+            }
+            if (porCategoriaAberta) {
+                if (estado.porCategoria.isEmpty()) {
+                    item(key = "pc_vazio") {
+                        Text(
+                            "Nenhum lançamento na competência ${estado.competencia}.",
+                            modifier = Modifier.animateItem().padding(horizontal = 16.dp),
+                        )
+                    }
+                }
+                estado.porCategoria.forEach { cat ->
+                    val chaveCat = "c${cat.categoriaId ?: 0}"
+                    val catAberta = chaveCat in gruposAbertos
+                    item(key = "pc_$chaveCat") {
+                        LinhaGrupo(
+                            nome = cat.nome,
+                            quantidade = cat.quantidade,
+                            totalCentavos = cat.totalCentavos,
+                            aberta = catAberta,
+                            nivel = 0,
+                            onAlternar = { alternarGrupo(chaveCat) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                    if (catAberta) {
+                        cat.subcategorias.forEach { sub ->
+                            val chaveSub = "s${cat.categoriaId ?: 0}_${sub.categoriaId ?: 0}"
+                            val subAberta = chaveSub in gruposAbertos
+                            item(key = "pc_$chaveSub") {
+                                LinhaGrupo(
+                                    nome = sub.nome,
+                                    quantidade = sub.itens.size,
+                                    totalCentavos = sub.totalCentavos,
+                                    aberta = subAberta,
+                                    nivel = 1,
+                                    onAlternar = { alternarGrupo(chaveSub) },
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                            if (subAberta) {
+                                items(sub.itens, key = { "pl${it.id}" }) { l ->
+                                    LinhaLancamento(l, recuo = 48.dp, onClick = { onEditarLancamento(l.id) }, modifier = Modifier.animateItem())
+                                }
+                            }
                         }
-                        Text(formatarCentavos(l.valorCentavos), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -413,5 +467,53 @@ private fun CabecalhoSecao(
                 modifier = Modifier.size(24.dp).rotate(giro),
             )
         }
+    }
+}
+
+/** Um lançamento numa lista: descrição, data e valor. Tocar abre a edição. */
+@Composable
+private fun LinhaLancamento(l: LancamentoEntity, recuo: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = recuo, end = 16.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(l.descricao.ifBlank { l.natureza.rotulo() })
+            Text(l.data.format(formatoData), style = MaterialTheme.typography.bodySmall)
+        }
+        Text(formatarCentavos(l.valorCentavos), fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Linha recolhível de categoria (nível 0) ou subcategoria (nível 1), com quantidade e total. */
+@Composable
+private fun LinhaGrupo(
+    nome: String,
+    quantidade: Int,
+    totalCentavos: Long,
+    aberta: Boolean,
+    nivel: Int,
+    onAlternar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val giro by animateFloatAsState(if (aberta) 0f else -90f, label = "seta_grupo")
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = if (aberta) "Recolher" else "Expandir", role = Role.Button, onClick = onAlternar)
+            .padding(start = if (nivel == 0) 16.dp else 32.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("▾", modifier = Modifier.size(20.dp).rotate(giro))
+        Text(
+            "$nome ($quantidade)",
+            style = if (nivel == 0) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+            fontWeight = if (nivel == 0) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.weight(1f).padding(start = 4.dp),
+        )
+        Text(formatarCentavos(totalCentavos), fontWeight = FontWeight.Bold)
     }
 }

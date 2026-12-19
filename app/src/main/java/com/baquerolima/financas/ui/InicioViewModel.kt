@@ -12,6 +12,8 @@ import com.baquerolima.financas.domain.ContaResumo
 import com.baquerolima.financas.domain.ResumoDisponivel
 import com.baquerolima.financas.domain.montarResumoDisponivel
 import com.baquerolima.financas.domain.GastoCategorizado
+import com.baquerolima.financas.domain.GrupoCategoria
+import com.baquerolima.financas.domain.agruparPorCategoria
 import com.baquerolima.financas.domain.LinhaOrcamento
 import com.baquerolima.financas.domain.competenciaDe
 import com.baquerolima.financas.domain.montarOrcamento
@@ -31,6 +33,8 @@ data class InicioEstado(
     val competencia: Competencia = competenciaDe(LocalDate.now()),
     val contas: List<ContaEntity> = emptyList(),
     val lancamentos: List<LancamentoEntity> = emptyList(),
+    /** Lançamentos da competência agrupados por categoria principal e subcategoria. */
+    val porCategoria: List<GrupoCategoria<LancamentoEntity>> = emptyList(),
     val saldos: Map<Long, Long> = emptyMap(),
     /** Cards do topo: conta corrente, Futuro, cartão e o saldo disponível da competência. */
     val resumo: ResumoDisponivel = montarResumoDisponivel(emptyList(), emptyMap()),
@@ -67,6 +71,13 @@ class InicioViewModel(private val repositorio: Repositorio) : ViewModel() {
                 competencia = comp,
                 contas = contas,
                 lancamentos = doMes,
+                porCategoria = agruparPorCategoria(
+                    doMes,
+                    categoriaDe = { it.categoriaId },
+                    valorDe = { it.valorCentavos },
+                    paiDe = categorias.associate { it.id to it.paiId },
+                    nomes = categorias.associate { it.id to it.nome },
+                ),
                 saldos = saldos,
                 resumo = montarResumoDisponivel(contas.map { ContaResumo(it.id, it.nome, it.tipo) }, saldos),
                 orcamento = montarOrcamento(
