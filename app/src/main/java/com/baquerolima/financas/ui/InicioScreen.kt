@@ -168,6 +168,7 @@ fun InicioScreen(
         var contasAbertas by rememberSaveable { mutableStateOf(false) }
         var orcamentosAbertos by rememberSaveable { mutableStateOf(false) }
         var porCategoriaAberta by rememberSaveable { mutableStateOf(false) }
+        var investimentosAbertos by rememberSaveable { mutableStateOf(false) }
         // Chaves das categorias ("c<id>") e subcategorias ("s<id>_<sub>") abertas dentro da seção.
         val gruposAbertos = rememberSaveable(saver = listSaver<SnapshotStateList<String>, String>({ it.toList() }, { it.toMutableStateList() })) {
             mutableListOf<String>().toMutableStateList()
@@ -340,6 +341,47 @@ fun InicioScreen(
                         onCopiar = vm::copiarMetas,
                         modifier = Modifier.animateItem(),
                     )
+                }
+            }
+            item(key = "cab_investimentos") {
+                Column(Modifier.animateItem()) {
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    CabecalhoSecao(
+                        titulo = "Investimentos (${formatarCentavos(estado.investimentos.sumOf { it.saldoCentavos })})",
+                        aberta = investimentosAbertos,
+                        onAlternar = { investimentosAbertos = !investimentosAbertos },
+                    )
+                }
+            }
+            if (investimentosAbertos) {
+                if (estado.investimentos.isEmpty()) {
+                    item(key = "inv_vazio") {
+                        Text(
+                            "Nenhuma subconta em Investimentos. Crie em Contas › Investimentos.",
+                            modifier = Modifier.animateItem().padding(horizontal = 16.dp),
+                        )
+                    }
+                } else {
+                    item(key = "inv_nota") {
+                        Text(
+                            "Saldo acumulado de todos os lançamentos, sem filtro de competência.",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.animateItem().padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                items(estado.investimentos, key = { "inv${it.subcontaId ?: 0}" }) { s ->
+                    Row(
+                        Modifier
+                            .animateItem()
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(s.nome, modifier = Modifier.weight(1f))
+                        Text(formatarCentavos(s.saldoCentavos), fontWeight = FontWeight.Bold, color = corDoSaldo(s.saldoCentavos))
+                    }
                 }
             }
             // Divisor depois da última seção recolhível (abaixo do conteúdo dela quando aberta).
