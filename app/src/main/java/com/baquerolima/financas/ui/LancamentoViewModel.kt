@@ -13,7 +13,7 @@ import com.baquerolima.financas.domain.Natureza
 import com.baquerolima.financas.domain.ResultadoValidacao
 import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.OPCOES_PARCELAS
-import com.baquerolima.financas.domain.competenciaDe
+import com.baquerolima.financas.domain.InicioCompetencia
 import com.baquerolima.financas.domain.ehCartaoDeCredito
 import com.baquerolima.financas.domain.parcelar
 import com.baquerolima.financas.domain.separarCategoria
@@ -43,7 +43,7 @@ data class FormularioEstado(
     val contaCreditoId: Long? = null,
     val categoriaId: Long? = null,
     val subcategoriaId: Long? = null,
-    val competencia: String = competenciaDe(LocalDate.now()).toString(),
+    val competencia: String = InicioCompetencia.PADRAO.competenciaDe(LocalDate.now()).toString(),
     /** Depois que o usuário mexe na competência, mudar a data não a altera mais. */
     val competenciaEditada: Boolean = false,
     val recorrente: Boolean = false,
@@ -58,8 +58,20 @@ data class FormularioEstado(
 
 enum class LadoConta { DEBITO, CREDITO }
 
-class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
-    private val _form = MutableStateFlow(FormularioEstado())
+class LancamentoViewModel(
+    private val repositorio: Repositorio,
+    private val inicioCompetencia: StateFlow<InicioCompetencia>,
+) : ViewModel() {
+    /** Competência de uma data pelo dia de início configurado. */
+    private fun competenciaDe(data: LocalDate) = inicioCompetencia.value.competenciaDe(data)
+
+    /** Formulário vazio: data de hoje e a competência em que estamos hoje. */
+    private fun formularioNovo(): FormularioEstado {
+        val hoje = LocalDate.now()
+        return FormularioEstado(data = hoje, competencia = competenciaDe(hoje).toString())
+    }
+
+    private val _form = MutableStateFlow(formularioNovo())
     val form: StateFlow<FormularioEstado> = _form.asStateFlow()
 
     val contas: StateFlow<List<ContaEntity>> =
@@ -134,7 +146,7 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
      * isso o próximo cadastro abriria com o formulário anterior (e com "salvo" ainda marcado,
      * o que fazia a tela fechar sozinha).
      */
-    fun limpar() = _form.update { sugerirContas(FormularioEstado(), contas.value) }
+    fun limpar() = _form.update { sugerirContas(formularioNovo(), contas.value) }
 
     /**
      * Preenche o formulário com um lançamento já gravado, para editar. Se já está editando esse
@@ -146,7 +158,7 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
         viewModelScope.launch {
             val l = repositorio.buscarLancamento(id)
             if (l == null) {
-                _form.value = FormularioEstado()
+                _form.value = formularioNovo()
                 return@launch
             }
             val (categoria, subcategoria) =
@@ -165,7 +177,7 @@ class LancamentoViewModel(private val repositorio: Repositorio) : ViewModel() {
                     categoriaId = categoria,
                     subcategoriaId = subcategoria,
                     competencia = competencia.toString(),
-                    // Se a competência gravada não é a do mês da data, não deixa a troca de data mexer nela.
+                    // Se a competência gravada não é a que a data daria (pelo dia de início), não deixa a troca de data mexer nela.
                     competenciaEditada = competencia != competenciaDe(l.data),
                     recorrente = l.recorrente,
                     escopo = l.escopo,

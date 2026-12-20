@@ -104,9 +104,10 @@ fun InicioScreen(
     temaEscuro: Boolean = false,
     onAlternarTema: () -> Unit = {},
     onConfigurarContas: () -> Unit = {},
+    onConfigurarDiaInicio: () -> Unit = {},
 ) {
     val app = LocalContext.current.applicationContext as FinancasApp
-    val vm: InicioViewModel = viewModel(factory = viewModelFactory { initializer { InicioViewModel(app.repositorio) } })
+    val vm: InicioViewModel = viewModel(factory = viewModelFactory { initializer { InicioViewModel(app.repositorio, app.inicioCompetencia.valor) } })
     val estado by vm.estado.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
@@ -135,6 +136,13 @@ fun InicioScreen(
                                 onClick = {
                                     configAberta = false
                                     onConfigurarContas()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Dia de início") },
+                                onClick = {
+                                    configAberta = false
+                                    onConfigurarDiaInicio()
                                 },
                             )
                             // Mostra o tema para o qual o toque vai mudar.
