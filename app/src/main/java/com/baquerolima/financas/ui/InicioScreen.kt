@@ -166,7 +166,6 @@ fun InicioScreen(
         // Cada seção abre e fecha tocando no cabeçalho; começam fechadas; o estado sobrevive à rotação e à volta de outras telas.
         val contasVisiveis = estado.contas.filterNot { it.oculta }
         var contasAbertas by rememberSaveable { mutableStateOf(false) }
-        var lancamentosAbertos by rememberSaveable { mutableStateOf(false) }
         var orcamentosAbertos by rememberSaveable { mutableStateOf(false) }
         var porCategoriaAberta by rememberSaveable { mutableStateOf(false) }
         // Chaves das categorias ("c<id>") e subcategorias ("s<id>_<sub>") abertas dentro da seção.
@@ -221,12 +220,15 @@ fun InicioScreen(
                 CardsDisponivel(estado.resumo, estado.competencia, onAbrirConta)
             }
             item(key = "cab_contas") {
-                CabecalhoSecao(
-                    titulo = "Contas (${contasVisiveis.size})",
-                    aberta = contasAbertas,
-                    onAlternar = { contasAbertas = !contasAbertas },
-                    modifier = Modifier.animateItem(),
-                )
+                Column(Modifier.animateItem()) {
+                    // Divisor entre os cards de saldo e as seções recolhíveis.
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    CabecalhoSecao(
+                        titulo = "Contas (${contasVisiveis.size})",
+                        aberta = contasAbertas,
+                        onAlternar = { contasAbertas = !contasAbertas },
+                    )
+                }
             }
             if (contasAbertas) {
                 items(contasVisiveis, key = { "c${it.id}" }) { conta ->
@@ -249,34 +251,11 @@ fun InicioScreen(
                     }
                 }
             }
-            item(key = "cab_lancamentos") {
-                Column(Modifier.animateItem()) {
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    CabecalhoSecao(
-                        titulo = "Lançamentos (${estado.lancamentos.size})",
-                        aberta = lancamentosAbertos,
-                        onAlternar = { lancamentosAbertos = !lancamentosAbertos },
-                    )
-                }
-            }
-            if (lancamentosAbertos) {
-                if (estado.lancamentos.isEmpty()) {
-                    item(key = "vazio") {
-                        Text(
-                            "Nenhum lançamento na competência ${estado.competencia}.",
-                            modifier = Modifier.animateItem().padding(horizontal = 16.dp),
-                        )
-                    }
-                }
-                items(estado.lancamentos, key = { "l${it.id}" }) { l ->
-                    LinhaLancamento(l, recuo = 16.dp, onClick = { onEditarLancamento(l.id) }, modifier = Modifier.animateItem())
-                }
-            }
             item(key = "cab_por_categoria") {
                 Column(Modifier.animateItem()) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     CabecalhoSecao(
-                        titulo = "Por categoria (${estado.porCategoria.size})",
+                        titulo = "Lançamentos por Categoria (${estado.porCategoria.size})",
                         aberta = porCategoriaAberta,
                         onAlternar = { porCategoriaAberta = !porCategoriaAberta },
                     )
@@ -363,6 +342,8 @@ fun InicioScreen(
                     )
                 }
             }
+            // Divisor depois da última seção recolhível (abaixo do conteúdo dela quando aberta).
+            item(key = "fim_secoes") { HorizontalDivider(Modifier.animateItem().padding(vertical = 8.dp)) }
             item { Spacer(Modifier.height(88.dp)) } // espaço para o botão flutuante não cobrir o último item
         }
     }
