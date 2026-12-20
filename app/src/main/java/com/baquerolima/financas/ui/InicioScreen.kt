@@ -105,6 +105,7 @@ fun InicioScreen(
     onAlternarTema: () -> Unit = {},
     onConfigurarContas: () -> Unit = {},
     onConfigurarDiaInicio: () -> Unit = {},
+    onAbrirBackup: () -> Unit = {},
 ) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: InicioViewModel = viewModel(factory = viewModelFactory { initializer { InicioViewModel(app.repositorio, app.inicioCompetencia.valor) } })
@@ -143,6 +144,13 @@ fun InicioScreen(
                                 onClick = {
                                     configAberta = false
                                     onConfigurarDiaInicio()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Backup") },
+                                onClick = {
+                                    configAberta = false
+                                    onAbrirBackup()
                                 },
                             )
                             // Mostra o tema para o qual o toque vai mudar.

@@ -12,6 +12,7 @@ import com.baquerolima.financas.domain.saldoCentavos
 import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.normalizarNome
 import com.baquerolima.financas.domain.tipoDeduzido
+import java.time.LocalDateTime
 
 /** Cadastros e lançamentos que já existem, no formato que a importação de CSV compara. */
 data class SituacaoAtual(
@@ -197,6 +198,33 @@ class Repositorio(
             )
         }
         dao.inserirLancamentos(entidades)
+    }
+
+    /** Lê tudo o que o backup guarda (o "Dia de início" vem das preferências, fora do banco). */
+    suspend fun dadosParaBackup(agora: LocalDateTime): DadosBackup = DadosBackup(
+        geradoEm = agora,
+        contas = dao.listarContas(),
+        subcontas = dao.listarSubcontas(),
+        categorias = dao.listarCategorias(),
+        lancamentos = dao.listarLancamentos(),
+        orcamentos = dao.listarTodosOrcamentos(),
+    )
+
+    /**
+     * Troca todos os dados atuais pelos do backup, de uma vez (se algo falhar, nada muda).
+     * Os ids são mantidos, então os lançamentos voltam ligados às mesmas contas e categorias.
+     */
+    suspend fun restaurar(d: DadosBackup) = emTransacao {
+        dao.apagarLancamentos()
+        dao.apagarOrcamentos()
+        dao.apagarSubcontas()
+        dao.apagarCategorias()
+        dao.apagarContas()
+        dao.inserirContas(d.contas)
+        dao.inserirSubcontas(d.subcontas)
+        dao.inserirCategorias(FormatoBackup.categoriasPaisPrimeiro(d.categorias))
+        dao.inserirLancamentos(d.lancamentos)
+        dao.gravarOrcamentos(d.orcamentos)
     }
 
     private companion object {
