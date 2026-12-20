@@ -6,6 +6,9 @@ import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.ContaResumo
 import com.baquerolima.financas.domain.LinhaCsv
 import com.baquerolima.financas.domain.NovoLancamento
+import com.baquerolima.financas.domain.ResumoDisponivel
+import com.baquerolima.financas.domain.montarResumoDisponivel
+import com.baquerolima.financas.domain.saldoCentavos
 import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.normalizarNome
 import com.baquerolima.financas.domain.tipoDeduzido
@@ -47,6 +50,14 @@ class Repositorio(
                 .filter { it.categoriaId !in existentes }
                 .map { it.copy(competencia = destino.aaaamm) },
         )
+    }
+
+    /** Mesmo cálculo dos cards do topo da tela inicial, lido uma vez (usado pelo widget). */
+    suspend fun resumoDisponivel(competencia: Competencia): ResumoDisponivel {
+        val contas = dao.listarContas().filter { it.ativa }
+        val movimentos = dao.listarLancamentos().filter { it.competencia == competencia.aaaamm }.map { it.movimento() }
+        val saldos = contas.associate { it.id to saldoCentavos(it.id, it.tipo, movimentos) }
+        return montarResumoDisponivel(contas.map { ContaResumo(it.id, it.nome, it.tipo) }, saldos)
     }
 
     fun lancamentosDaConta(contaId: Long) = dao.observarLancamentosDaConta(contaId)

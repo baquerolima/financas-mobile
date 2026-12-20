@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_fundo">#F2202124</color>
+    <color name="widget_texto_secundario">#BDC1C6</color>
+    <color name="widget_positivo">#64B5F6</color>
+    <color name="widget_negativo">#EF5350</color>
+    <color name="widget_botao">#64B5F6</color>
+    <color name="widget_botao_icone">#0D1B2A</color>
+</resources>
