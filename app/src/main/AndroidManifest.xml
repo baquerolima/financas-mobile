@@ -15,6 +15,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Widget de uma linha para a tela inicial do celular: saldo disponível + novo lançamento. -->
+        <receiver
+            android:name=".widget.SaldoWidget"
+            android:exported="false"
+            android:label="Saldo disponível">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_saldo_info" />
+        </receiver>
     </application>
 
 </manifest>

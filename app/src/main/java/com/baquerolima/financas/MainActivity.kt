@@ -38,7 +38,10 @@ class MainActivity : ComponentActivity() {
             FinancasTheme(escuro = escuro) {
                 // Navegação simples por estado: início, cadastro/edição e extrato de uma conta.
                 // Fechar o cadastro volta para onde estava (início ou o extrato aberto).
-                var cadastrando by rememberSaveable { mutableStateOf(false) }
+                // O botão "+" do widget abre o app direto no cadastro de novo lançamento.
+                var cadastrando by rememberSaveable {
+                    mutableStateOf(intent.getBooleanExtra(EXTRA_NOVO_LANCAMENTO, false))
+                }
                 var lancamentoEditado by rememberSaveable { mutableStateOf<Long?>(null) }
                 var contaExtrato by rememberSaveable { mutableStateOf<Long?>(null) }
                 var configurandoContas by rememberSaveable { mutableStateOf(false) }
@@ -87,5 +90,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        /** Extra do Intent: true abre direto a tela de novo lançamento (vindo do widget). */
+        const val EXTRA_NOVO_LANCAMENTO = "novo_lancamento"
     }
 }

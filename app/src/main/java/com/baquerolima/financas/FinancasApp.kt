@@ -5,6 +5,14 @@ import androidx.room.withTransaction
 import com.baquerolima.financas.data.FinancasDatabase
 import com.baquerolima.financas.data.PreferenciaInicioCompetencia
 import com.baquerolima.financas.data.Repositorio
+import com.baquerolima.financas.widget.SaldoWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
 
 /** Ponto de entrada do processo: cria o banco uma única vez e o compartilha com as telas. */
 class FinancasApp : Application() {
@@ -15,4 +23,18 @@ class FinancasApp : Application() {
 
     /** Configuração "Dia de início da competência", lida por todas as telas. */
     val inicioCompetencia: PreferenciaInicioCompetencia by lazy { PreferenciaInicioCompetencia(this) }
+
+    private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @OptIn(FlowPreview::class)
+    override fun onCreate() {
+        super.onCreate()
+        // Enquanto o app está aberto, qualquer mudança em lançamentos, contas ou no dia de início
+        // atualiza o widget da tela inicial (salvar, editar, excluir, importar CSV...).
+        escopo.launch {
+            combine(repositorio.lancamentos, repositorio.contas, inicioCompetencia.valor) { _, _, _ -> }
+                .debounce(500)
+                .collect { SaldoWidget.atualizarTodos(this@FinancasApp) }
+        }
+    }
 }

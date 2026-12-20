@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Finanças</string>
+    <string name="widget_descricao">Saldo disponível da competência e botão para novo lançamento</string>
 </resources>
