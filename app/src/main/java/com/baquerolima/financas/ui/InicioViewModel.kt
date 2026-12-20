@@ -18,6 +18,10 @@ import com.baquerolima.financas.domain.LinhaOrcamento
 import com.baquerolima.financas.domain.InicioCompetencia
 import com.baquerolima.financas.domain.montarOrcamento
 import com.baquerolima.financas.domain.saldoCentavos
+import com.baquerolima.financas.domain.MovimentoSubconta
+import com.baquerolima.financas.domain.SaldoSubconta
+import com.baquerolima.financas.domain.normalizarNome
+import com.baquerolima.financas.domain.saldosPorSubconta
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -45,6 +49,11 @@ data class InicioEstado(
     val categoriasPrincipais: List<CategoriaEntity> = emptyList(),
     /** Competência anterior com metas, oferecida para copiar quando esta ainda não tem nenhuma. */
     val copiarOrcamentoDe: Competencia? = null,
+    /**
+     * Saldo de cada subconta da conta Investimentos somando todos os lançamentos, sem filtro de
+     * competência. Vazio quando a conta não existe.
+     */
+    val investimentos: List<SaldoSubconta> = emptyList(),
 )
 
 class InicioViewModel(
@@ -66,7 +75,7 @@ class InicioViewModel(
     }
 
     val estado: StateFlow<InicioEstado> =
-        combine(repositorio.contas, repositorio.lancamentos, repositorio.categorias, metasDoMes) { contas, lancamentos, categorias, metas ->
+        combine(repositorio.contas, repositorio.lancamentos, repositorio.categorias, metasDoMes, repositorio.subcontas) { contas, lancamentos, categorias, metas, subcontas ->
             val comp = metas.competencia
             val doMes = lancamentos.filter { it.competencia == comp.aaaamm }
             val movimentos = doMes.map { it.movimento() }
@@ -92,6 +101,16 @@ class InicioViewModel(
                 ),
                 categoriasPrincipais = categorias.filter { it.paiId == null },
                 copiarOrcamentoDe = metas.copiarDe,
+                investimentos = contas.firstOrNull { normalizarNome(it.nome) == "investimentos" }?.let { conta ->
+                    saldosPorSubconta(
+                        contaId = conta.id,
+                        tipo = conta.tipo,
+                        subcontas = subcontas.filter { it.contaId == conta.id }.map { it.id to it.nome },
+                        movimentos = lancamentos.map {
+                            MovimentoSubconta(it.contaDebitoId, it.subcontaDebitoId, it.contaCreditoId, it.subcontaCreditoId, it.valorCentavos)
+                        },
+                    )
+                }.orEmpty(),
             )
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InicioEstado())
