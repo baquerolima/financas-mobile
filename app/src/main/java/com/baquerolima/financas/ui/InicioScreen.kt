@@ -347,7 +347,7 @@ fun InicioScreen(
                 Column(Modifier.animateItem()) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     CabecalhoSecao(
-                        titulo = "Investimentos (${formatarCentavos(estado.investimentos.sumOf { it.saldoCentavos })})",
+                        titulo = "Investimentos (${estado.investimentos.count { it.subcontaId != null }})",
                         aberta = investimentosAbertos,
                         onAlternar = { investimentosAbertos = !investimentosAbertos },
                     )
@@ -381,6 +381,22 @@ fun InicioScreen(
                     ) {
                         Text(s.nome, modifier = Modifier.weight(1f))
                         Text(formatarCentavos(s.saldoCentavos), fontWeight = FontWeight.Bold, color = corDoSaldo(s.saldoCentavos))
+                    }
+                }
+                if (estado.investimentos.isNotEmpty()) {
+                    item(key = "inv_total") {
+                        val total = estado.investimentos.sumOf { it.saldoCentavos }
+                        Row(
+                            Modifier
+                                .animateItem()
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Total", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(formatarCentavos(total), fontWeight = FontWeight.Bold, color = corDoSaldo(total))
+                        }
                     }
                 }
             }
