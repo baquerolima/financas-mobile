@@ -17,8 +17,8 @@ class Conversores {
 }
 
 @Database(
-    entities = [ContaEntity::class, CategoriaEntity::class, LancamentoEntity::class, OrcamentoEntity::class],
-    version = 4,
+    entities = [ContaEntity::class, CategoriaEntity::class, LancamentoEntity::class, OrcamentoEntity::class, SubcontaEntity::class],
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Conversores::class)
@@ -28,7 +28,7 @@ abstract class FinancasDatabase : RoomDatabase() {
     companion object {
         fun criar(context: Context): FinancasDatabase =
             Room.databaseBuilder(context, FinancasDatabase::class.java, "financas.db")
-                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4)
+                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5)
                 .build()
 
         /**
@@ -59,6 +59,20 @@ abstract class FinancasDatabase : RoomDatabase() {
                         "FOREIGN KEY(`categoriaId`) REFERENCES `categorias`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
                 )
                 connection.execSQL("CREATE INDEX IF NOT EXISTS `index_orcamentos_competencia` ON `orcamentos` (`competencia`)")
+            }
+        }
+    
+        /** Versão 5: subcontas (ex.: dentro de Investimentos) e a subconta de cada lado do lançamento. */
+        val MIGRACAO_4_5 = object : Migration(4, 5) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `subcontas` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`contaId` INTEGER NOT NULL, `nome` TEXT NOT NULL, " +
+                        "FOREIGN KEY(`contaId`) REFERENCES `contas`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+                )
+                connection.execSQL("CREATE INDEX IF NOT EXISTS `index_subcontas_contaId` ON `subcontas` (`contaId`)")
+                connection.execSQL("ALTER TABLE lancamentos ADD COLUMN subcontaDebitoId INTEGER")
+                connection.execSQL("ALTER TABLE lancamentos ADD COLUMN subcontaCreditoId INTEGER")
             }
         }
     }

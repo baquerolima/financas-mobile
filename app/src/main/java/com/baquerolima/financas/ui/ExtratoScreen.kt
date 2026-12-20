@@ -134,7 +134,9 @@ private fun LinhaDoExtrato(linha: LinhaExtrato<LancamentoEntity>, estado: Extrat
     // A outra ponta do lançamento: de onde veio o valor (se entrou) ou para onde foi (se saiu).
     val saiu = l.contaDebitoId == contaId
     val outraId = if (saiu) l.contaCreditoId else l.contaDebitoId
-    val outra = estado.contas[outraId]?.nome ?: "conta removida"
+    val subOutra = (if (saiu) l.subcontaCreditoId else l.subcontaDebitoId)?.let { estado.subcontas[it]?.nome }
+    val subDesta = (if (saiu) l.subcontaDebitoId else l.subcontaCreditoId)?.let { estado.subcontas[it]?.nome }
+    val outra = (estado.contas[outraId]?.nome ?: "conta removida") + (subOutra?.let { " › $it" } ?: "")
     val categoria = l.categoriaId?.let { estado.categorias[it] }?.let { cat ->
         val pai = cat.paiId?.let { estado.categorias[it]?.nome }
         if (pai != null) "$pai › ${cat.nome}" else cat.nome
@@ -150,7 +152,8 @@ private fun LinhaDoExtrato(linha: LinhaExtrato<LancamentoEntity>, estado: Extrat
         Column(Modifier.weight(1f)) {
             Text(l.descricao.ifBlank { l.natureza.rotulo() })
             Text(
-                (if (saiu) "para $outra" else "de $outra") + (categoria?.let { " · $it" } ?: ""),
+                (subDesta?.let { "$it · " } ?: "") + (if (saiu) "para $outra" else "de $outra") +
+                    (categoria?.let { " · $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(

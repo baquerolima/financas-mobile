@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.baquerolima.financas.data.CategoriaEntity
 import com.baquerolima.financas.data.ContaEntity
 import com.baquerolima.financas.data.Repositorio
+import com.baquerolima.financas.data.SubcontaEntity
 import com.baquerolima.financas.domain.Campo
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.DadosFormulario
@@ -41,6 +42,9 @@ data class FormularioEstado(
     val natureza: Natureza = Natureza.DESPESA,
     val contaDebitoId: Long? = null,
     val contaCreditoId: Long? = null,
+    /** Subconta de cada lado (ex.: "CDB" em Investimentos); null = nenhuma. */
+    val subcontaDebitoId: Long? = null,
+    val subcontaCreditoId: Long? = null,
     val categoriaId: Long? = null,
     val subcategoriaId: Long? = null,
     val competencia: String = InicioCompetencia.PADRAO.competenciaDe(LocalDate.now()).toString(),
@@ -78,6 +82,8 @@ class LancamentoViewModel(
         repositorio.contas.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val categorias: StateFlow<List<CategoriaEntity>> =
         repositorio.categorias.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val subcontas: StateFlow<List<SubcontaEntity>> =
+        repositorio.subcontas.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         viewModelScope.launch {
@@ -114,9 +120,28 @@ class LancamentoViewModel(
         sugerirContas(it.copy(natureza = v), contas.value).copy(erros = it.erros - Campo.CATEGORIA)
     }
 
+    /** Troca a conta de um lado; a subconta daquele lado só se mantém se a conta for a mesma. */
     fun conta(lado: LadoConta, id: Long) = when (lado) {
-        LadoConta.DEBITO -> alterar(Campo.CONTA_DEBITO) { it.copy(contaDebitoId = id) }
-        LadoConta.CREDITO -> alterar(Campo.CONTA_CREDITO) { it.copy(contaCreditoId = id) }
+        LadoConta.DEBITO -> alterar(Campo.CONTA_DEBITO) {
+            if (it.contaDebitoId == id) it else it.copy(contaDebitoId = id, subcontaDebitoId = null)
+        }
+        LadoConta.CREDITO -> alterar(Campo.CONTA_CREDITO) {
+            if (it.contaCreditoId == id) it else it.copy(contaCreditoId = id, subcontaCreditoId = null)
+        }
+    }
+
+    // Trocar a subconta pode resolver o erro "mesma conta" (ex.: do CDB para o Tesouro).
+    fun subconta(lado: LadoConta, id: Long?) = when (lado) {
+        LadoConta.DEBITO -> alterar(Campo.CONTA_CREDITO) { it.copy(subcontaDebitoId = id) }
+        LadoConta.CREDITO -> alterar(Campo.CONTA_CREDITO) { it.copy(subcontaCreditoId = id) }
+    }
+
+    /** Cria uma subconta na conta escolhida naquele lado e já a seleciona. */
+    fun criarSubconta(lado: LadoConta, nome: String) {
+        val f = _form.value
+        val contaId = (if (lado == LadoConta.DEBITO) f.contaDebitoId else f.contaCreditoId) ?: return
+        if (nome.isBlank()) return
+        viewModelScope.launch { subconta(lado, repositorio.criarSubconta(contaId, nome)) }
     }
 
     fun categoria(id: Long) = alterar(Campo.CATEGORIA) {
@@ -174,6 +199,8 @@ class LancamentoViewModel(
                     natureza = l.natureza,
                     contaDebitoId = l.contaDebitoId,
                     contaCreditoId = l.contaCreditoId,
+                    subcontaDebitoId = l.subcontaDebitoId,
+                    subcontaCreditoId = l.subcontaCreditoId,
                     categoriaId = categoria,
                     subcategoriaId = subcategoria,
                     competencia = competencia.toString(),
@@ -202,6 +229,8 @@ class LancamentoViewModel(
                 competencia = f.competencia,
                 recorrente = f.recorrente,
                 escopo = f.escopo,
+                subcontaDebitoId = f.subcontaDebitoId,
+                subcontaCreditoId = f.subcontaCreditoId,
             ),
         )
         when (resultado) {
@@ -240,6 +269,13 @@ class LancamentoViewModel(
         val credito =
             if (tipoDe(f.contaCreditoId) in tiposCredito && f.contaCreditoId != debito) f.contaCreditoId
             else primeira(tiposCredito, debito)
-        return f.copy(contaDebitoId = debito ?: f.contaDebitoId, contaCreditoId = credito ?: f.contaCreditoId)
+        val novoDebito = debito ?: f.contaDebitoId
+        val novoCredito = credito ?: f.contaCreditoId
+        return f.copy(
+            contaDebitoId = novoDebito,
+            contaCreditoId = novoCredito,
+            subcontaDebitoId = f.subcontaDebitoId.takeIf { novoDebito == f.contaDebitoId },
+            subcontaCreditoId = f.subcontaCreditoId.takeIf { novoCredito == f.contaCreditoId },
+        )
     }
 }
