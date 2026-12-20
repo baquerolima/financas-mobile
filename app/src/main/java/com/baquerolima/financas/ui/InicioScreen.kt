@@ -31,7 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,9 +59,37 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import com.baquerolima.financas.domain.formatarCentavos
 import com.baquerolima.financas.domain.totaisOrcamento
 import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 
 /** Marca de "criando meta nova" em metaEditada (ids de categoria são sempre positivos). */
 private const val NOVA_META = -1L
+
+/** Ícone de engrenagem (desenho do Material "Settings"), sem depender da biblioteca de ícones. */
+private val IconeEngrenagem: ImageVector = ImageVector.Builder(
+    name = "Engrenagem",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).addPath(
+    pathData = addPathNodes(
+        "M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61" +
+            "l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41" +
+            "h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87" +
+            "C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61" +
+            "l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84" +
+            "c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32" +
+            "c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z",
+    ),
+    fill = SolidColor(Color.Black),
+).build()
 
 private val formatoData = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
@@ -96,16 +123,29 @@ fun InicioScreen(
             TopAppBar(
                 title = { Text("Finanças") },
                 actions = {
-                    TextButton(onClick = onConfigurarContas) { Text("Contas") }
-                    // Mostra o tema para o qual o toque vai mudar.
-                    IconButton(onClick = onAlternarTema) {
-                        Text(
-                            if (temaEscuro) "☀️" else "🌙",
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.semantics {
-                                contentDescription = if (temaEscuro) "Usar tema claro" else "Usar tema escuro"
-                            },
-                        )
+                    // Configurações ficam escondidas atrás da engrenagem.
+                    var configAberta by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { configAberta = true }) {
+                            Icon(IconeEngrenagem, contentDescription = "Configurações")
+                        }
+                        DropdownMenu(expanded = configAberta, onDismissRequest = { configAberta = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Contas") },
+                                onClick = {
+                                    configAberta = false
+                                    onConfigurarContas()
+                                },
+                            )
+                            // Mostra o tema para o qual o toque vai mudar.
+                            DropdownMenuItem(
+                                text = { Text(if (temaEscuro) "☀️  Tema claro" else "🌙  Tema escuro") },
+                                onClick = {
+                                    configAberta = false
+                                    onAlternarTema()
+                                },
+                            )
+                        }
                     }
                 },
             )
