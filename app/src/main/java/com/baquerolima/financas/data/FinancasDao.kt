@@ -82,4 +82,13 @@ interface FinancasDao {
 
     @Query("DELETE FROM orcamentos WHERE categoriaId = :categoriaId AND competencia = :competencia")
     suspend fun apagarOrcamento(categoriaId: Long, competencia: Int)
+
+    @Query("SELECT * FROM subcontas ORDER BY nome COLLATE NOCASE")
+    fun observarSubcontas(): Flow<List<SubcontaEntity>>
+
+    @Insert
+    suspend fun inserirSubconta(subconta: SubcontaEntity): Long
+
+    @Query("UPDATE subcontas SET nome = :nome WHERE id = :id")
+    suspend fun renomearSubconta(id: Long, nome: String)
 }

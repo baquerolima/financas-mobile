@@ -62,6 +62,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.data.ContaEntity
+import com.baquerolima.financas.data.SubcontaEntity
 import com.baquerolima.financas.domain.Campo
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.Escopo
@@ -71,6 +72,7 @@ import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.competenciaDe
 import com.baquerolima.financas.domain.dividirValor
 import com.baquerolima.financas.domain.formatarCentavos
+import com.baquerolima.financas.domain.mostrarSubcontas
 import com.baquerolima.financas.domain.parseCompetencia
 import com.baquerolima.financas.domain.parseValorCentavos
 import java.time.Instant
@@ -118,6 +120,7 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
     val f by vm.form.collectAsStateWithLifecycle()
     val contas by vm.contas.collectAsStateWithLifecycle()
     val categorias by vm.categorias.collectAsStateWithLifecycle()
+    val subcontas by vm.subcontas.collectAsStateWithLifecycle()
     val importacao: ImportacaoViewModel =
         viewModel(factory = viewModelFactory { initializer { ImportacaoViewModel(app.repositorio) } })
     val estadoImportacao by importacao.estado.collectAsStateWithLifecycle()
@@ -148,6 +151,7 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
     var novaContaLado by rememberSaveable { mutableStateOf<LadoConta?>(null) }
     var novaCategoria by rememberSaveable { mutableStateOf(false) }
     var novaSubcategoria by rememberSaveable { mutableStateOf(false) }
+    var novaSubcontaLado by rememberSaveable { mutableStateOf<LadoConta?>(null) }
     var confirmandoExclusao by rememberSaveable { mutableStateOf(false) }
 
     val raizes = categorias.filter { it.paiId == null }
@@ -252,12 +256,28 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
                 onEscolher = { if (it == NOVO) novaContaLado = LadoConta.DEBITO else vm.conta(LadoConta.DEBITO, it) },
                 erro = f.erros[Campo.CONTA_DEBITO],
             )
+            SeletorSubconta(
+                rotulo = "Subconta de débito",
+                conta = contas.firstOrNull { it.id == f.contaDebitoId },
+                subcontas = subcontas,
+                selecionado = f.subcontaDebitoId,
+                onEscolher = { vm.subconta(LadoConta.DEBITO, it) },
+                onNova = { novaSubcontaLado = LadoConta.DEBITO },
+            )
             SeletorConta(
                 rotulo = "Crédito (para onde vai)",
                 contas = contas,
                 selecionado = f.contaCreditoId,
                 onEscolher = { if (it == NOVO) novaContaLado = LadoConta.CREDITO else vm.conta(LadoConta.CREDITO, it) },
                 erro = f.erros[Campo.CONTA_CREDITO],
+            )
+            SeletorSubconta(
+                rotulo = "Subconta de crédito",
+                conta = contas.firstOrNull { it.id == f.contaCreditoId },
+                subcontas = subcontas,
+                selecionado = f.subcontaCreditoId,
+                onEscolher = { vm.subconta(LadoConta.CREDITO, it) },
+                onNova = { novaSubcontaLado = LadoConta.CREDITO },
             )
             if (vm.podeParcelar(f, contas)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -376,6 +396,11 @@ fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Lo
             onCriar = { nome, tipo -> vm.criarConta(lado, nome, tipo); novaContaLado = null },
         )
     }
+    novaSubcontaLado?.let { lado ->
+        NomeDialog("Nova subconta", onCancelar = { novaSubcontaLado = null }) {
+            vm.criarSubconta(lado, it); novaSubcontaLado = null
+        }
+    }
     if (novaCategoria) {
         NomeDialog("Nova categoria", onCancelar = { novaCategoria = false }) {
             vm.criarCategoria(it); novaCategoria = false
@@ -455,6 +480,36 @@ private fun SeletorConta(
     onEscolher = onEscolher,
     erro = erro,
 )
+
+/**
+ * Campo "Subconta" logo abaixo da conta escolhida. Só aparece quando a conta tem subcontas (ou é
+ * Investimentos); é opcional, com "Nenhuma" como primeira opção.
+ */
+@Composable
+private fun SeletorSubconta(
+    rotulo: String,
+    conta: ContaEntity?,
+    subcontas: List<SubcontaEntity>,
+    selecionado: Long?,
+    onEscolher: (Long?) -> Unit,
+    onNova: () -> Unit,
+) {
+    if (conta == null) return
+    val daConta = subcontas.filter { it.contaId == conta.id }
+    if (!mostrarSubcontas(conta.nome, daConta.size)) return
+    Seletor(
+        rotulo = "$rotulo · ${conta.nome} (opcional)",
+        opcoes = listOf(0L to "Nenhuma") + daConta.map { it.id to it.nome } + (NOVO to "+ Nova subconta…"),
+        selecionado = selecionado ?: 0L,
+        onEscolher = {
+            when (it) {
+                NOVO -> onNova()
+                0L -> onEscolher(null)
+                else -> onEscolher(it)
+            }
+        },
+    )
+}
 
 @Composable
 private fun NomeDialog(titulo: String, onCancelar: () -> Unit, onCriar: (String) -> Unit) {

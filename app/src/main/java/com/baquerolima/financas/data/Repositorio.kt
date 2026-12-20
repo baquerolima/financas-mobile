@@ -25,6 +25,7 @@ class Repositorio(
     val lancamentos = dao.observarLancamentos()
     val contas = dao.observarContas()
     val categorias = dao.observarCategorias()
+    val subcontas = dao.observarSubcontas()
 
     fun orcamentos(competencia: Competencia) = dao.observarOrcamentos(competencia.aaaamm)
 
@@ -79,6 +80,11 @@ class Repositorio(
     /** Altera nome, tipo e visibilidade; os lançamentos continuam ligados à conta pelo id. */
     suspend fun atualizarConta(conta: ContaEntity) = dao.atualizarConta(conta.copy(nome = conta.nome.trim()))
 
+    suspend fun criarSubconta(contaId: Long, nome: String): Long =
+        dao.inserirSubconta(SubcontaEntity(contaId = contaId, nome = nome.trim()))
+
+    suspend fun renomearSubconta(id: Long, nome: String) = dao.renomearSubconta(id, nome.trim())
+
     suspend fun criarCategoria(nome: String, paiId: Long?): Long =
         dao.inserirCategoria(CategoriaEntity(nome = nome.trim(), paiId = paiId))
 
@@ -120,6 +126,8 @@ class Repositorio(
             competencia = l.competencia.aaaamm,
             recorrente = l.recorrente,
             escopo = l.escopo,
+            subcontaDebitoId = l.subcontaDebitoId,
+            subcontaCreditoId = l.subcontaCreditoId,
         )
 
     /** Contas, categorias e lançamentos atuais, para pré-visualizar uma importação. */

@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.data.ContaEntity
 import com.baquerolima.financas.data.Repositorio
+import com.baquerolima.financas.data.SubcontaEntity
 import com.baquerolima.financas.domain.TipoConta
 import com.baquerolima.financas.domain.formatarCentavos
 import com.baquerolima.financas.domain.saldoCentavos
@@ -53,13 +54,22 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class ContasEstado(val contas: List<ContaEntity> = emptyList(), val saldos: Map<Long, Long> = emptyMap())
+data class ContasEstado(
+    val contas: List<ContaEntity> = emptyList(),
+    val saldos: Map<Long, Long> = emptyMap(),
+    /** Subcontas agrupadas pela conta a que pertencem. */
+    val subcontas: Map<Long, List<SubcontaEntity>> = emptyMap(),
+)
 
 class ContasViewModel(private val repositorio: Repositorio) : ViewModel() {
     val estado: StateFlow<ContasEstado> =
-        combine(repositorio.contas, repositorio.lancamentos) { contas, lancamentos ->
+        combine(repositorio.contas, repositorio.lancamentos, repositorio.subcontas) { contas, lancamentos, subcontas ->
             val movimentos = lancamentos.map { it.movimento() }
-            ContasEstado(contas, contas.associate { it.id to saldoCentavos(it.id, it.tipo, movimentos) })
+            ContasEstado(
+                contas,
+                contas.associate { it.id to saldoCentavos(it.id, it.tipo, movimentos) },
+                subcontas.groupBy { it.contaId },
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ContasEstado())
 
     /** Cria uma conta (sem [id]) ou altera a existente. */
@@ -70,6 +80,16 @@ class ContasViewModel(private val repositorio: Repositorio) : ViewModel() {
             if (atual == null) repositorio.criarConta(nome, tipo, oculta)
             else repositorio.atualizarConta(atual.copy(nome = nome, tipo = tipo, oculta = oculta))
         }
+    }
+
+    fun criarSubconta(contaId: Long, nome: String) {
+        if (nome.isBlank()) return
+        viewModelScope.launch { repositorio.criarSubconta(contaId, nome) }
+    }
+
+    fun renomearSubconta(id: Long, nome: String) {
+        if (nome.isBlank()) return
+        viewModelScope.launch { repositorio.renomearSubconta(id, nome) }
     }
 
     fun alternarOculta(conta: ContaEntity) {
@@ -120,8 +140,10 @@ fun ContasScreen(onVoltar: () -> Unit) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(conta.nome)
+                        val qtdSub = estado.subcontas[conta.id]?.size ?: 0
                         Text(
-                            conta.tipo.rotulo() + if (conta.oculta) " · oculta no início" else "",
+                            conta.tipo.rotulo() + (if (qtdSub > 0) " · $qtdSub subconta${if (qtdSub > 1) "s" else ""}" else "") +
+                                if (conta.oculta) " · oculta no início" else "",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -144,6 +166,9 @@ fun ContasScreen(onVoltar: () -> Unit) {
         if (id != NOVA && conta == null) return@let
         ContaDialog(
             conta = conta,
+            subcontas = conta?.let { estado.subcontas[it.id] }.orEmpty(),
+            onCriarSubconta = { nome -> conta?.let { vm.criarSubconta(it.id, nome) } },
+            onRenomearSubconta = vm::renomearSubconta,
             onCancelar = { editando = null },
             onSalvar = { nome, tipo, oculta ->
                 vm.salvar(conta?.id, nome, tipo, oculta)
@@ -157,9 +182,14 @@ fun ContasScreen(onVoltar: () -> Unit) {
 @Composable
 private fun ContaDialog(
     conta: ContaEntity?,
+    subcontas: List<SubcontaEntity>,
+    onCriarSubconta: (String) -> Unit,
+    onRenomearSubconta: (Long, String) -> Unit,
     onCancelar: () -> Unit,
     onSalvar: (String, TipoConta, Boolean) -> Unit,
 ) {
+    // Subconta sendo renomeada; NOVA para criar uma; null sem diálogo.
+    var subcontaEditando by rememberSaveable { mutableStateOf<Long?>(null) }
     var nome by rememberSaveable { mutableStateOf(conta?.nome ?: "") }
     var tipo by rememberSaveable { mutableStateOf(conta?.tipo ?: TipoConta.ATIVO) }
     var oculta by rememberSaveable { mutableStateOf(conta?.oculta ?: false) }
@@ -180,11 +210,58 @@ private fun ContaDialog(
                     Text("Ocultar no início", modifier = Modifier.weight(1f))
                     Switch(checked = oculta, onCheckedChange = { oculta = it })
                 }
+                // Subcontas só existem depois que a conta foi criada (precisam do id dela).
+                if (conta != null) {
+                    HorizontalDivider()
+                    Text("Subcontas", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Aparecem como um campo extra no lançamento quando esta conta é escolhida. " +
+                            "Toque numa subconta para renomear.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    subcontas.forEach { sub ->
+                        Text(
+                            "• ${sub.nome}",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { subcontaEditando = sub.id }
+                                .padding(vertical = 4.dp),
+                        )
+                    }
+                    TextButton(onClick = { subcontaEditando = NOVA }) { Text("+ Subconta") }
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = { onSalvar(nome, tipo, oculta) }, enabled = nome.isNotBlank()) { Text("Salvar") }
         },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+    )
+
+    subcontaEditando?.let { id ->
+        val atual = subcontas.firstOrNull { it.id == id }
+        if (id != NOVA && atual == null) return@let
+        SubcontaDialog(
+            nomeInicial = atual?.nome.orEmpty(),
+            onCancelar = { subcontaEditando = null },
+            onSalvar = { nome ->
+                if (atual == null) onCriarSubconta(nome) else onRenomearSubconta(atual.id, nome)
+                subcontaEditando = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun SubcontaDialog(nomeInicial: String, onCancelar: () -> Unit, onSalvar: (String) -> Unit) {
+    var nome by rememberSaveable { mutableStateOf(nomeInicial) }
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text(if (nomeInicial.isEmpty()) "Nova subconta" else "Renomear subconta") },
+        text = {
+            OutlinedTextField(value = nome, onValueChange = { nome = it }, label = { Text("Nome") }, singleLine = true)
+        },
+        confirmButton = { TextButton(onClick = { onSalvar(nome) }, enabled = nome.isNotBlank()) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
     )
 }

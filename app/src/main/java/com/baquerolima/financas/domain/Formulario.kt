@@ -65,6 +65,8 @@ data class DadosFormulario(
     val competencia: String,
     val recorrente: Boolean,
     val escopo: Escopo,
+    val subcontaDebitoId: Long? = null,
+    val subcontaCreditoId: Long? = null,
 )
 
 /** Lançamento validado, pronto para gravar. */
@@ -80,6 +82,8 @@ data class NovoLancamento(
     val competencia: Competencia,
     val recorrente: Boolean,
     val escopo: Escopo,
+    val subcontaDebitoId: Long? = null,
+    val subcontaCreditoId: Long? = null,
 )
 
 enum class Campo { VALOR, NATUREZA, CONTA_DEBITO, CONTA_CREDITO, CATEGORIA, COMPETENCIA }
@@ -98,7 +102,12 @@ fun validar(d: DadosFormulario): ResultadoValidacao {
     if (d.contaDebitoId == null) erros[Campo.CONTA_DEBITO] = "Escolha a conta de débito"
     if (d.contaCreditoId == null) erros[Campo.CONTA_CREDITO] = "Escolha a conta de crédito"
     if (d.contaDebitoId != null && d.contaDebitoId == d.contaCreditoId) {
-        erros[Campo.CONTA_CREDITO] = "Débito e crédito precisam ser contas diferentes"
+        // Mesma conta só vale entre duas subcontas diferentes (ex.: do CDB para o Tesouro, dentro de Investimentos).
+        val entreSubcontas = d.subcontaDebitoId != null && d.subcontaCreditoId != null &&
+            d.subcontaDebitoId != d.subcontaCreditoId
+        if (!entreSubcontas) {
+            erros[Campo.CONTA_CREDITO] = "Débito e crédito precisam ser contas (ou subcontas) diferentes"
+        }
     }
     if (d.categoriaId == null && d.natureza != Natureza.TRANSFERENCIA) {
         erros[Campo.CATEGORIA] = "Escolha a categoria"
@@ -119,6 +128,8 @@ fun validar(d: DadosFormulario): ResultadoValidacao {
             competencia = competencia!!,
             recorrente = d.recorrente,
             escopo = d.escopo,
+            subcontaDebitoId = d.subcontaDebitoId,
+            subcontaCreditoId = d.subcontaCreditoId,
         ),
     )
 }
