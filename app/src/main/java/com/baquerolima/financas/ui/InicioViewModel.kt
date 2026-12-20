@@ -15,7 +15,7 @@ import com.baquerolima.financas.domain.GastoCategorizado
 import com.baquerolima.financas.domain.GrupoCategoria
 import com.baquerolima.financas.domain.agruparPorCategoria
 import com.baquerolima.financas.domain.LinhaOrcamento
-import com.baquerolima.financas.domain.competenciaDe
+import com.baquerolima.financas.domain.InicioCompetencia
 import com.baquerolima.financas.domain.montarOrcamento
 import com.baquerolima.financas.domain.saldoCentavos
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,12 +25,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 data class InicioEstado(
-    val competencia: Competencia = competenciaDe(LocalDate.now()),
+    val competencia: Competencia = InicioCompetencia.PADRAO.competenciaDe(LocalDate.now()),
     val contas: List<ContaEntity> = emptyList(),
     val lancamentos: List<LancamentoEntity> = emptyList(),
     /** Lançamentos da competência agrupados por categoria principal e subcategoria. */
@@ -46,9 +47,12 @@ data class InicioEstado(
     val copiarOrcamentoDe: Competencia? = null,
 )
 
-class InicioViewModel(private val repositorio: Repositorio) : ViewModel() {
-    /** Competência escolhida na tela inicial; começa no mês atual. */
-    private val competencia = MutableStateFlow(competenciaDe(LocalDate.now()))
+class InicioViewModel(
+    private val repositorio: Repositorio,
+    inicioCompetencia: StateFlow<InicioCompetencia>,
+) : ViewModel() {
+    /** Competência escolhida na tela inicial; começa na competência de hoje, pelo dia de início configurado. */
+    private val competencia = MutableStateFlow(inicioCompetencia.value.competenciaDe(LocalDate.now()))
 
     /**
      * Lançamentos e saldos: só os da competência escolhida. O saldo de cada conta é a
@@ -110,5 +114,9 @@ class InicioViewModel(private val repositorio: Repositorio) : ViewModel() {
 
     init {
         viewModelScope.launch { repositorio.garantirContasIniciais() }
+        // Se o dia de início mudar, a tela inicial volta para a competência de hoje pela nova regra.
+        viewModelScope.launch {
+            inicioCompetencia.drop(1).collect { competencia.value = it.competenciaDe(LocalDate.now()) }
+        }
     }
 }

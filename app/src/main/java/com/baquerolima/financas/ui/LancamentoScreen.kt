@@ -114,7 +114,7 @@ private val IconeLixeira: ImageVector = ImageVector.Builder(
 fun LancamentoScreen(onVoltar: () -> Unit, onSalvo: () -> Unit, lancamentoId: Long? = null) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: LancamentoViewModel =
-        viewModel(factory = viewModelFactory { initializer { LancamentoViewModel(app.repositorio) } })
+        viewModel(factory = viewModelFactory { initializer { LancamentoViewModel(app.repositorio, app.inicioCompetencia.valor) } })
     val f by vm.form.collectAsStateWithLifecycle()
     val contas by vm.contas.collectAsStateWithLifecycle()
     val categorias by vm.categorias.collectAsStateWithLifecycle()
