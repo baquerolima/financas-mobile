@@ -7,6 +7,7 @@ import com.baquerolima.financas.backup.ServicoBackup
 import com.baquerolima.financas.data.FinancasDatabase
 import com.baquerolima.financas.data.PreferenciaInicioCompetencia
 import com.baquerolima.financas.data.Repositorio
+import com.baquerolima.financas.widget.OrcamentoWidget
 import com.baquerolima.financas.widget.SaldoWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,12 +37,21 @@ class FinancasApp : Application() {
         super.onCreate()
         // Garante que o backup diário continua agendado (ex.: depois de atualizar o APK).
         if (backup.estado.value.pasta != null) BackupDiarioWorker.agendar(this)
-        // Enquanto o app está aberto, qualquer mudança em lançamentos, contas ou no dia de início
-        // atualiza o widget da tela inicial (salvar, editar, excluir, importar CSV...).
+        // Enquanto o app está aberto, qualquer mudança em lançamentos, contas, metas, categorias ou
+        // no dia de início atualiza os widgets da tela inicial (salvar, editar, excluir, importar CSV...).
         escopo.launch {
-            combine(repositorio.lancamentos, repositorio.contas, inicioCompetencia.valor) { _, _, _ -> }
+            combine(
+                repositorio.lancamentos,
+                repositorio.contas,
+                repositorio.categorias,
+                repositorio.todosOrcamentos,
+                inicioCompetencia.valor,
+            ) { _, _, _, _, _ -> }
                 .debounce(500)
-                .collect { SaldoWidget.atualizarTodos(this@FinancasApp) }
+                .collect {
+                    SaldoWidget.atualizarTodos(this@FinancasApp)
+                    OrcamentoWidget.atualizarTodos(this@FinancasApp)
+                }
         }
     }
 }

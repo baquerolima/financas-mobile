@@ -45,6 +45,11 @@ fun montarOrcamento(
         .sortedWith(compareBy<LinhaOrcamento> { it.orcadoCentavos == null }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.nome })
 }
 
+/** Só as categorias com meta, da que tem mais dinheiro disponível para a que tem menos (estouradas por último). */
+fun metasPorDisponivel(linhas: List<LinhaOrcamento>): List<LinhaOrcamento> = linhas
+    .filter { it.orcadoCentavos != null }
+    .sortedWith(compareByDescending<LinhaOrcamento> { it.restanteCentavos }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.nome })
+
 /** Total das metas e do realizado (só das categorias que têm meta, para comparar laranja com laranja). */
 fun totaisOrcamento(linhas: List<LinhaOrcamento>): Pair<Long, Long> {
     val comMeta = linhas.filter { it.orcadoCentavos != null }

@@ -97,6 +97,10 @@ interface FinancasDao {
     @Query("SELECT * FROM subcontas")
     suspend fun listarSubcontas(): List<SubcontaEntity>
 
+    /** Metas de todas as competências; avisa o widget de orçamento quando alguma muda. */
+    @Query("SELECT * FROM orcamentos")
+    fun observarTodosOrcamentos(): Flow<List<OrcamentoEntity>>
+
     @Query("SELECT * FROM orcamentos")
     suspend fun listarTodosOrcamentos(): List<OrcamentoEntity>
 

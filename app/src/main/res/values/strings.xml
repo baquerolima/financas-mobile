@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Finanças</string>
     <string name="widget_descricao">Saldo disponível da competência e botão para novo lançamento</string>
+    <string name="widget_orcamento_descricao">Quanto você ainda pode gastar em cada categoria do orçamento</string>
 </resources>

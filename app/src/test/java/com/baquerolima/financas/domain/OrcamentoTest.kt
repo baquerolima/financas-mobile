@@ -44,5 +44,15 @@ class OrcamentoTest {
         assertEquals(1.75f, estourada.fracaoUsada!!, 0.001f)
     }
 
+    @Test fun widgetOrdenaPorDisponivelDecrescenteSoComMeta() {
+        // Alimentação resta 50; Lazer resta 200; Investimentos estourou 100; sem meta fica fora.
+        val metas = mapOf(alimentacao to 40_000L, lazer to 20_000L, investimentos to 90_000L)
+        assertEquals(
+            listOf("Lazer" to 20_000L, "Alimentação" to 5_000L, "Investimentos" to -10_000L),
+            metasPorDisponivel(montarOrcamento(metas, gastos, paiDe, nomes)).map { it.nome to it.restanteCentavos },
+        )
+        assertEquals(listOf("Lazer", "Alimentação"), metasPorDisponivel(linhas).map { it.nome })
+    }
+
     @Test fun totaisSoDasCategoriasComMeta() = assertEquals(60_000L to 35_000L, totaisOrcamento(linhas))
 }
