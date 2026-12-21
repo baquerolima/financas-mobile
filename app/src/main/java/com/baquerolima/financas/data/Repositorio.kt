@@ -4,9 +4,12 @@ import com.baquerolima.financas.domain.CategoriaResumo
 import com.baquerolima.financas.domain.ChaveLancamento
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.ContaResumo
+import com.baquerolima.financas.domain.GastoCategorizado
 import com.baquerolima.financas.domain.LinhaCsv
+import com.baquerolima.financas.domain.LinhaOrcamento
 import com.baquerolima.financas.domain.NovoLancamento
 import com.baquerolima.financas.domain.ResumoDisponivel
+import com.baquerolima.financas.domain.montarOrcamento
 import com.baquerolima.financas.domain.montarResumoDisponivel
 import com.baquerolima.financas.domain.saldoCentavos
 import com.baquerolima.financas.domain.TipoConta
@@ -30,6 +33,7 @@ class Repositorio(
     val contas = dao.observarContas()
     val categorias = dao.observarCategorias()
     val subcontas = dao.observarSubcontas()
+    val todosOrcamentos = dao.observarTodosOrcamentos()
 
     fun orcamentos(competencia: Competencia) = dao.observarOrcamentos(competencia.aaaamm)
 
@@ -59,6 +63,19 @@ class Repositorio(
         val movimentos = dao.listarLancamentos().filter { it.competencia == competencia.aaaamm }.map { it.movimento() }
         val saldos = contas.associate { it.id to saldoCentavos(it.id, it.tipo, movimentos) }
         return montarResumoDisponivel(contas.map { ContaResumo(it.id, it.nome, it.tipo) }, saldos)
+    }
+
+    /** Mesmas linhas da seção Orçamentos da tela inicial, lidas uma vez (usado pelo widget). */
+    suspend fun orcamentoDaCompetencia(competencia: Competencia): List<LinhaOrcamento> {
+        val categorias = dao.listarCategorias()
+        return montarOrcamento(
+            metas = dao.listarOrcamentos(competencia.aaaamm).associate { it.categoriaId to it.valorCentavos },
+            gastos = dao.listarLancamentos()
+                .filter { it.competencia == competencia.aaaamm }
+                .map { GastoCategorizado(it.categoriaId, it.natureza, it.valorCentavos) },
+            paiDe = categorias.associate { it.id to it.paiId },
+            nomes = categorias.associate { it.id to it.nome },
+        )
     }
 
     fun lancamentosDaConta(contaId: Long) = dao.observarLancamentosDaConta(contaId)

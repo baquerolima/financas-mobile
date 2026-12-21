@@ -68,6 +68,8 @@ ksp {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    // Lista rolável no widget de orçamento, igual em todas as versões do Android.
+    implementation(libs.androidx.core.remoteviews)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

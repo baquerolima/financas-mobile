@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Mínimo de 4 colunas x 2 linhas; estica até 5 x 5. O Android converte dp em células conforme o
+  aparelho: a largura máxima é folgada porque as células são bem mais largas com a tela deitada.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_orcamento_descricao"
+    android:initialLayout="@layout/widget_orcamento_1"
+    android:maxResizeWidth="700dp"
+    android:maxResizeHeight="520dp"
+    android:minWidth="250dp"
+    android:minHeight="115dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="115dp"
+    android:previewLayout="@layout/widget_orcamento_previa"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="10800000"
+    android:widgetCategory="home_screen" />
