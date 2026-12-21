@@ -49,4 +49,16 @@ class InicioCompetenciaTest {
         assertEquals(c(3), q.competenciaDe(d(1, 3)))
         assertEquals(c(2), q.competenciaDe(d(27, 2)))
     }
+
+    @Test
+    fun diasAteOFimContamHoje() {
+        val p = InicioCompetencia.PADRAO
+        assertEquals(31, p.diasAteFim(d(1, 12)))
+        assertEquals(11, p.diasAteFim(d(21, 12)))
+        assertEquals(1, p.diasAteFim(d(31, 12)))
+        val dia25 = InicioCompetencia(dia = 25, mesAnterior = true)
+        // 01/2027 vai de 25/12 a 24/01.
+        assertEquals(31, dia25.diasAteFim(d(25, 12)))
+        assertEquals(4, dia25.diasAteFim(d(21, 12)))
+    }
 }
