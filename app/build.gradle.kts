@@ -83,5 +83,10 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    // Backup diário em segundo plano, mesmo com o app fechado.
+    implementation(libs.androidx.work.runtime.ktx)
+
     testImplementation(libs.junit)
+    // org.json real nos testes (no Android ele já vem no sistema), para testar o formato do backup.
+    testImplementation(libs.org.json)
 }

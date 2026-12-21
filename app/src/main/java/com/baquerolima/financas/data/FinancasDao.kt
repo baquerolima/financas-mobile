@@ -91,4 +91,33 @@ interface FinancasDao {
 
     @Query("UPDATE subcontas SET nome = :nome WHERE id = :id")
     suspend fun renomearSubconta(id: Long, nome: String)
+
+    // --- Backup e restauração ---
+
+    @Query("SELECT * FROM subcontas")
+    suspend fun listarSubcontas(): List<SubcontaEntity>
+
+    @Query("SELECT * FROM orcamentos")
+    suspend fun listarTodosOrcamentos(): List<OrcamentoEntity>
+
+    @Query("DELETE FROM lancamentos")
+    suspend fun apagarLancamentos()
+
+    @Query("DELETE FROM orcamentos")
+    suspend fun apagarOrcamentos()
+
+    @Query("DELETE FROM subcontas")
+    suspend fun apagarSubcontas()
+
+    @Query("DELETE FROM categorias")
+    suspend fun apagarCategorias()
+
+    @Query("DELETE FROM contas")
+    suspend fun apagarContas()
+
+    @Insert
+    suspend fun inserirSubcontas(subcontas: List<SubcontaEntity>)
+
+    @Insert
+    suspend fun inserirCategorias(categorias: List<CategoriaEntity>)
 }

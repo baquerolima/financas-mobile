@@ -2,6 +2,8 @@ package com.baquerolima.financas
 
 import android.app.Application
 import androidx.room.withTransaction
+import com.baquerolima.financas.backup.BackupDiarioWorker
+import com.baquerolima.financas.backup.ServicoBackup
 import com.baquerolima.financas.data.FinancasDatabase
 import com.baquerolima.financas.data.PreferenciaInicioCompetencia
 import com.baquerolima.financas.data.Repositorio
@@ -24,11 +26,16 @@ class FinancasApp : Application() {
     /** Configuração "Dia de início da competência", lida por todas as telas. */
     val inicioCompetencia: PreferenciaInicioCompetencia by lazy { PreferenciaInicioCompetencia(this) }
 
+    /** Exportar, restaurar e backup diário dos dados. */
+    val backup: ServicoBackup by lazy { ServicoBackup(this) }
+
     private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
+        // Garante que o backup diário continua agendado (ex.: depois de atualizar o APK).
+        if (backup.estado.value.pasta != null) BackupDiarioWorker.agendar(this)
         // Enquanto o app está aberto, qualquer mudança em lançamentos, contas ou no dia de início
         // atualiza o widget da tela inicial (salvar, editar, excluir, importar CSV...).
         escopo.launch {
