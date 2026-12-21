@@ -1,5 +1,6 @@
 package com.baquerolima.financas.widget
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -10,19 +11,40 @@ import android.widget.RemoteViews
 import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.MainActivity
 import com.baquerolima.financas.R
+import com.baquerolima.financas.data.PreferenciaWidget
 import com.baquerolima.financas.domain.formatarCentavos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
- * Widget de uma linha na tela inicial do celular: "Disponível MM/AAAA", o valor e um botão "+"
- * que abre direto a tela de novo lançamento. O valor é o mesmo do card "Disponível" do app,
- * na competência de hoje (pelo dia de início configurado).
+ * Widget de uma linha na tela inicial do celular, em 4 ou 5 colunas: "Disponível MM/AAAA" e o
+ * valor nas colunas da esquerda, um círculo com os dias até o fim da competência na penúltima e
+ * o botão "+" (novo lançamento) na última. O valor é o mesmo do card "Disponível" do app, na
+ * competência de hoje (pelo dia de início configurado).
  */
 class SaldoWidget : AppWidgetProvider() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        // O alarme da meia-noite chega sem a lista de widgets; redesenha todos.
+        if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE &&
+            !intent.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
+        ) {
+            val pendente = goAsync()
+            escopo.launch {
+                try {
+                    atualizarTodos(context)
+                } finally {
+                    pendente.finish()
+                }
+            }
+            return
+        }
+        super.onReceive(context, intent)
+    }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pendente = goAsync()
@@ -47,11 +69,20 @@ class SaldoWidget : AppWidgetProvider() {
 
         private suspend fun desenhar(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val app = context.applicationContext as FinancasApp
-            val competencia = app.inicioCompetencia.valor.value.competenciaDe(LocalDate.now())
+            val hoje = LocalDate.now()
+            val inicio = app.inicioCompetencia.valor.value
+            val competencia = inicio.competenciaDe(hoje)
             val disponivel = app.repositorio.resumoDisponivel(competencia).disponivelCentavos
+            val dias = inicio.diasAteFim(hoje)
+            val layout = if (PreferenciaWidget(context).colunas() == 5) R.layout.widget_saldo_5 else R.layout.widget_saldo_4
 
-            val views = RemoteViews(context.packageName, R.layout.widget_saldo).apply {
+            val views = RemoteViews(context.packageName, layout).apply {
                 setTextViewText(R.id.widget_rotulo, "Disponível $competencia")
+                setTextViewText(R.id.widget_dias, dias.toString())
+                setContentDescription(
+                    R.id.widget_dias,
+                    if (dias == 1) "Último dia da competência" else "Faltam $dias dias para o fim da competência",
+                )
                 setTextViewText(R.id.widget_valor, formatarCentavos(disponivel))
                 setTextColor(
                     R.id.widget_valor,
@@ -61,6 +92,18 @@ class SaldoWidget : AppWidgetProvider() {
                 setOnClickPendingIntent(R.id.widget_novo, abrirApp(context, novoLancamento = true))
             }
             manager.updateAppWidget(ids, views)
+            agendarMeiaNoite(context, hoje)
+        }
+
+        /** O contador de dias (e a competência, na virada) muda à meia-noite; agenda o redesenho. */
+        private fun agendarMeiaNoite(context: Context, hoje: LocalDate) {
+            val quando = hoje.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 60_000
+            val intent = Intent(context, SaldoWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+            val pendente = PendingIntent.getBroadcast(
+                context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            // Alarme comum (não exato e sem acordar o celular): basta rodar logo depois da meia-noite.
+            context.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, quando, pendente)
         }
 
         private fun abrirApp(context: Context, novoLancamento: Boolean): PendingIntent {

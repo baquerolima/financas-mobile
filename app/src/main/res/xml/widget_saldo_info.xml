@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Uma linha de altura, largura de 4 células (dá para esticar na horizontal). -->
+<!-- Uma linha de altura, a linha inteira (4 ou 5 colunas, conforme o aparelho; dá para esticar na horizontal). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_descricao"
-    android:initialLayout="@layout/widget_saldo"
+    android:initialLayout="@layout/widget_saldo_4"
     android:minWidth="250dp"
     android:minHeight="40dp"
     android:minResizeWidth="180dp"
-    android:previewLayout="@layout/widget_saldo"
+    android:previewLayout="@layout/widget_saldo_4"
     android:resizeMode="horizontal"
     android:targetCellWidth="4"
     android:targetCellHeight="1"

@@ -1,5 +1,10 @@
 package com.baquerolima.financas.ui
 
+import androidx.compose.runtime.rememberCoroutineScope
+import com.baquerolima.financas.data.PreferenciaWidget
+import com.baquerolima.financas.widget.SaldoWidget
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.size
@@ -112,6 +117,7 @@ fun InicioScreen(
     val estado by vm.estado.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
+    val escopoTela = rememberCoroutineScope()
     // O aviso é consumido depois de mostrado, para não reaparecer ao voltar de um extrato.
     LaunchedEffect(avisoSalvo) {
         if (avisoSalvo) {
@@ -151,6 +157,17 @@ fun InicioScreen(
                                 onClick = {
                                     configAberta = false
                                     onAbrirBackup()
+                                },
+                            )
+                            // A linha da tela do celular tem 4 ou 5 colunas, conforme o aparelho; o toque alterna.
+                            var colunasWidget by remember { mutableStateOf(PreferenciaWidget(app).colunas()) }
+                            DropdownMenuItem(
+                                text = { Text("Widget: $colunasWidget colunas") },
+                                onClick = {
+                                    val novas = if (colunasWidget == 5) 4 else 5
+                                    colunasWidget = novas
+                                    PreferenciaWidget(app).gravarColunas(novas)
+                                    escopoTela.launch(Dispatchers.IO) { SaldoWidget.atualizarTodos(app) }
                                 },
                             )
                             // Mostra o tema para o qual o toque vai mudar.

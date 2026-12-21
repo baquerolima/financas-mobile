@@ -2,6 +2,7 @@ package com.baquerolima.financas.domain
 
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 /**
  * Configuração "Dia de início da competência": em que dia começa cada competência.
@@ -32,6 +33,13 @@ data class InicioCompetencia(val dia: Int = 1, val mesAnterior: Boolean = false)
         val candidata = if (mesAnterior) doMes.proxima() else doMes
         return if (data < inicioDe(candidata)) candidata.anterior() else candidata
     }
+
+    /**
+     * Quantos dias faltam para acabar a competência em que [hoje] cai, contando o próprio dia
+     * de hoje: no último dia da competência dá 1.
+     */
+    fun diasAteFim(hoje: LocalDate): Int =
+        ChronoUnit.DAYS.between(hoje, fimDe(competenciaDe(hoje))).toInt() + 1
 
     companion object {
         val DIAS = 1..31
