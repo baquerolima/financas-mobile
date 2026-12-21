@@ -17,7 +17,7 @@
         android:layout_weight="3"
         android:gravity="center_vertical|start"
         android:orientation="vertical"
-        android:paddingStart="16dp"
+        android:paddingStart="12dp"
         android:paddingEnd="4dp">
 
         <TextView
@@ -29,7 +29,7 @@
             android:maxLines="1"
             android:text="Disponível"
             android:textColor="@color/widget_texto_secundario"
-            android:textSize="12sp" />
+            android:textSize="15sp" />
 
         <TextView
             android:id="@+id/widget_valor"
@@ -40,7 +40,7 @@
             android:maxLines="1"
             android:text="R$ 0,00"
             android:textColor="@color/widget_positivo"
-            android:textSize="17sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -51,15 +51,15 @@
 
         <TextView
             android:id="@+id/widget_dias"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
             android:layout_gravity="center"
             android:background="@drawable/widget_circulo_dias"
             android:gravity="center"
             android:maxLines="1"
             android:text="0"
             android:textColor="@color/widget_botao"
-            android:textSize="15sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
     </FrameLayout>
 
@@ -71,12 +71,14 @@
         android:contentDescription="Novo lançamento">
 
         <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:id="@+id/widget_novo_icone"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
             android:layout_gravity="center"
             android:background="@drawable/widget_botao"
             android:importantForAccessibility="no"
-            android:scaleType="center"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/widget_mais" />
     </FrameLayout>
 </LinearLayout>

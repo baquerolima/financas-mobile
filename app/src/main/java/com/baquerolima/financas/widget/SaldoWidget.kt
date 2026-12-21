@@ -7,6 +7,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Bundle
+import android.util.TypedValue
 import android.widget.RemoteViews
 import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.MainActivity
@@ -46,6 +50,11 @@ class SaldoWidget : AppWidgetProvider() {
         super.onReceive(context, intent)
     }
 
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, opcoes: Bundle) {
+        // Widget esticado ou encolhido: redesenha no tamanho novo.
+        onUpdate(context, manager, intArrayOf(id))
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pendente = goAsync()
         escopo.launch {
@@ -74,9 +83,12 @@ class SaldoWidget : AppWidgetProvider() {
             val competencia = inicio.competenciaDe(hoje)
             val disponivel = app.repositorio.resumoDisponivel(competencia).disponivelCentavos
             val dias = inicio.diasAteFim(hoje)
-            val layout = if (PreferenciaWidget(context).colunas() == 5) R.layout.widget_saldo_5 else R.layout.widget_saldo_4
+            val colunas = PreferenciaWidget(context).colunas()
+            val layout = if (colunas == 5) R.layout.widget_saldo_5 else R.layout.widget_saldo_4
 
-            val views = RemoteViews(context.packageName, layout).apply {
+            // Cada widget é desenhado no seu tamanho: o tamanho real só é conhecido por widget.
+            for (id in ids) {
+                val views = RemoteViews(context.packageName, layout).apply {
                 setTextViewText(R.id.widget_rotulo, "Disponível $competencia")
                 setTextViewText(R.id.widget_dias, dias.toString())
                 setContentDescription(
@@ -90,10 +102,47 @@ class SaldoWidget : AppWidgetProvider() {
                 )
                 setOnClickPendingIntent(R.id.widget_saldo, abrirApp(context, novoLancamento = false))
                 setOnClickPendingIntent(R.id.widget_novo, abrirApp(context, novoLancamento = true))
+                }
+                ajustarTamanhos(views, manager.getAppWidgetOptions(id), colunas, context.resources.configuration.orientation)
+                manager.updateAppWidget(id, views)
             }
-            manager.updateAppWidget(ids, views)
             agendarMeiaNoite(context, hoje)
         }
+
+        /**
+         * Faz o texto, o círculo e o botão ocuparem quase todo o espaço, deixando só uma margem
+         * pequena. No Android 12+ calcula pelo tamanho real do widget; antes disso valem os
+         * tamanhos fixos do layout.
+         */
+        private fun ajustarTamanhos(views: RemoteViews, opcoes: Bundle, colunas: Int, orientacao: Int) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+            val retrato = orientacao != Configuration.ORIENTATION_LANDSCAPE
+            // Em retrato o widget usa a largura mínima e a altura máxima informadas pelo launcher.
+            val largura = opcoes.getInt(if (retrato) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+            val altura = opcoes.getInt(if (retrato) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+            if (largura <= 0 || altura <= 0) return
+
+            val coluna = largura.toFloat() / colunas
+            val diametro = (minOf(coluna, altura.toFloat()) - 2 * MARGEM_DP).coerceAtLeast(24f)
+            val dp = TypedValue.COMPLEX_UNIT_DIP
+            for (alvo in intArrayOf(R.id.widget_dias, R.id.widget_novo_icone)) {
+                views.setViewLayoutWidth(alvo, diametro, dp)
+                views.setViewLayoutHeight(alvo, diametro, dp)
+            }
+            views.setTextViewTextSize(R.id.widget_dias, dp, diametro * 0.42f)
+            val folga = (diametro * 0.22f).toInt()
+            views.setViewPadding(R.id.widget_novo_icone, folga, folga, folga, folga)
+
+            // Saldo: rótulo e valor dividem a altura; o valor também precisa caber na largura
+            // ("R$ 12.345,67" tem uns 7 "em" de largura em negrito).
+            val larguraSaldo = coluna * (colunas - 2) - 16
+            val valor = minOf(altura * 0.36f, larguraSaldo / 7f).coerceAtLeast(14f)
+            val rotulo = minOf(altura * 0.22f, larguraSaldo / 11f, valor * 0.75f).coerceAtLeast(11f)
+            views.setTextViewTextSize(R.id.widget_valor, dp, valor)
+            views.setTextViewTextSize(R.id.widget_rotulo, dp, rotulo)
+        }
+
+        private const val MARGEM_DP = 5f
 
         /** O contador de dias (e a competência, na virada) muda à meia-noite; agenda o redesenho. */
         private fun agendarMeiaNoite(context: Context, hoje: LocalDate) {
