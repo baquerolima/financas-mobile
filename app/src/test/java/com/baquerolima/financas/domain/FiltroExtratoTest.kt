@@ -59,6 +59,27 @@ class FiltroExtratoTest {
         assertFalse(f.aceita(dez, lazer, paiDe))
     }
 
+    @Test fun filtraPeloLadoDaConta() {
+        val conta = 10L
+        val entrou = Movimento(contaDebitoId = 20, contaCreditoId = conta, valorCentavos = 100)
+        val saiu = Movimento(contaDebitoId = conta, contaCreditoId = 20, valorCentavos = 100)
+        val credito = FiltroExtrato(lado = LadoLancamento.CREDITO)
+        val debito = FiltroExtrato(lado = LadoLancamento.DEBITO)
+        assertTrue(credito.ativo)
+        assertTrue(credito.aceitaLado(conta, entrou))
+        assertFalse(credito.aceitaLado(conta, saiu))
+        assertTrue(debito.aceitaLado(conta, saiu))
+        assertFalse(debito.aceitaLado(conta, entrou))
+        assertTrue(FiltroExtrato().aceitaLado(conta, entrou))
+        assertTrue(FiltroExtrato().aceitaLado(conta, saiu))
+    }
+
+    @Test fun transferenciaNaMesmaContaPassaNosDoisLados() {
+        val entreSubcontas = Movimento(contaDebitoId = 10, contaCreditoId = 10, valorCentavos = 100)
+        assertTrue(FiltroExtrato(lado = LadoLancamento.CREDITO).aceitaLado(10, entreSubcontas))
+        assertTrue(FiltroExtrato(lado = LadoLancamento.DEBITO).aceitaLado(10, entreSubcontas))
+    }
+
     @Test fun opcoesSoComCategoriasUsadasEmOrdemAlfabetica() {
         val opcoes = opcoesDeCategoria(listOf(null, restaurante, mercado, agua, mercado), paiDe, nomes)
         // Alimentação entra por causa das subcategorias; Lazer não aparece em nenhum lançamento.
