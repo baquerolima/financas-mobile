@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,7 @@ import com.baquerolima.financas.FinancasApp
 import com.baquerolima.financas.data.LancamentoEntity
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.FiltroCategoria
+import com.baquerolima.financas.domain.LadoLancamento
 import com.baquerolima.financas.domain.LinhaExtrato
 import com.baquerolima.financas.domain.NOME_SEM_CATEGORIA
 import com.baquerolima.financas.domain.TipoConta
@@ -128,7 +130,7 @@ fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit, onEditarLancamento: (Long
                     }
                 }
                 if (estado.totalLancamentos > 0) {
-                    FiltrosDoExtrato(estado, vm::filtrarCompetencia, vm::filtrarCategoria, vm::limparFiltros)
+                    FiltrosDoExtrato(estado, vm::filtrarCompetencia, vm::filtrarCategoria, vm::filtrarLado, vm::limparFiltros)
                 }
                 if (estado.carregado && estado.linhas.isEmpty()) {
                     Text(
@@ -146,17 +148,24 @@ fun ExtratoScreen(contaId: Long, onVoltar: () -> Unit, onEditarLancamento: (Long
     }
 }
 
-/** Filtros de competência e categoria e, com algum ativo, quantos lançamentos passaram e quanto somam. */
+private fun LadoLancamento.rotulo() = when (this) {
+    LadoLancamento.CREDITO -> "Crédito"
+    LadoLancamento.DEBITO -> "Débito"
+}
+
+/** Filtros de competência, categoria e crédito/débito e, com algum ativo, quantos lançamentos passaram e quanto somam. */
 @Composable
 private fun FiltrosDoExtrato(
     estado: ExtratoEstado,
     onCompetencia: (Competencia?) -> Unit,
     onCategoria: (FiltroCategoria?) -> Unit,
+    onLado: (LadoLancamento?) -> Unit,
     onLimpar: () -> Unit,
 ) {
     val filtro = estado.filtro
     Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Quebra de linha quando os chips não cabem (tela estreita ou nome de categoria longo).
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChipComMenu(
                 rotulo = filtro.competencia?.toString() ?: "Competência",
                 ativo = filtro.competencia != null,
@@ -178,6 +187,20 @@ private fun FiltrosDoExtrato(
                         onCategoria(opcao.filtro)
                         fechar()
                     }
+                }
+            }
+            ChipComMenu(
+                rotulo = filtro.lado?.rotulo() ?: "Crédito/Débito",
+                ativo = filtro.lado != null,
+            ) { fechar ->
+                ItemDoFiltro("Todos", filtro.lado == null) { onLado(null); fechar() }
+                ItemDoFiltro("Crédito (entrou na conta)", filtro.lado == LadoLancamento.CREDITO) {
+                    onLado(LadoLancamento.CREDITO)
+                    fechar()
+                }
+                ItemDoFiltro("Débito (saiu da conta)", filtro.lado == LadoLancamento.DEBITO) {
+                    onLado(LadoLancamento.DEBITO)
+                    fechar()
                 }
             }
         }

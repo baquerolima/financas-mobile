@@ -3,12 +3,29 @@ package com.baquerolima.financas.domain
 /** Categoria escolhida no filtro; [id] null = lançamentos sem categoria (ex.: transferências). */
 data class FiltroCategoria(val id: Long?)
 
-/** Filtros do extrato de uma conta; null = sem aquele filtro. Os dois se combinam. */
-data class FiltroExtrato(val competencia: Competencia? = null, val categoria: FiltroCategoria? = null) {
-    val ativo: Boolean get() = competencia != null || categoria != null
+/** Lado do lançamento em que a conta está: no crédito o valor entra nela, no débito sai dela. */
+enum class LadoLancamento { CREDITO, DEBITO }
+
+/** Filtros do extrato de uma conta; null = sem aquele filtro. Todos se combinam. */
+data class FiltroExtrato(
+    val competencia: Competencia? = null,
+    val categoria: FiltroCategoria? = null,
+    val lado: LadoLancamento? = null,
+) {
+    val ativo: Boolean get() = competencia != null || categoria != null || lado != null
 
     /**
-     * Diz se um lançamento passa no filtro. Escolher uma categoria principal inclui também os
+     * Diz se o movimento está no lado escolhido, do ponto de vista da conta [contaId]. Uma
+     * transferência entre subcontas da mesma conta tem os dois lados e passa em qualquer um.
+     */
+    fun aceitaLado(contaId: Long, m: Movimento): Boolean = when (lado) {
+        null -> true
+        LadoLancamento.CREDITO -> m.contaCreditoId == contaId
+        LadoLancamento.DEBITO -> m.contaDebitoId == contaId
+    }
+
+    /**
+     * Diz se um lançamento passa nos filtros de competência e categoria. Escolher uma categoria principal inclui também os
      * lançamentos das subcategorias dela.
      *
      * @param paiDe categoriaId -> id do pai (null se já é principal).

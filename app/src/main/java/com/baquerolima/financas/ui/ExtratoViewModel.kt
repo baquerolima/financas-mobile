@@ -10,6 +10,7 @@ import com.baquerolima.financas.data.SubcontaEntity
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.FiltroCategoria
 import com.baquerolima.financas.domain.FiltroExtrato
+import com.baquerolima.financas.domain.LadoLancamento
 import com.baquerolima.financas.domain.LinhaExtrato
 import com.baquerolima.financas.domain.OpcaoCategoria
 import com.baquerolima.financas.domain.extrato
@@ -55,7 +56,10 @@ class ExtratoViewModel(repositorio: Repositorio, contaId: Long) : ViewModel() {
             ExtratoEstado(
                 conta = conta,
                 // O filtro entra depois do extrato pronto, para o saldo de cada linha continuar o real.
-                linhas = linhas.asReversed().filter { filtro.aceita(Competencia(it.item.competencia), it.item.categoriaId, paiDe) },
+                linhas = linhas.asReversed().filter {
+                    filtro.aceita(Competencia(it.item.competencia), it.item.categoriaId, paiDe) &&
+                        filtro.aceitaLado(contaId, it.item.movimento())
+                },
                 saldoCentavos = linhas.lastOrNull()?.saldoAposCentavos ?: 0,
                 filtro = filtro,
                 totalLancamentos = linhas.size,
@@ -77,6 +81,9 @@ class ExtratoViewModel(repositorio: Repositorio, contaId: Long) : ViewModel() {
 
     /** null = todas as categorias. */
     fun filtrarCategoria(categoria: FiltroCategoria?) = filtro.update { it.copy(categoria = categoria) }
+
+    /** null = créditos e débitos. */
+    fun filtrarLado(lado: LadoLancamento?) = filtro.update { it.copy(lado = lado) }
 
     fun limparFiltros() {
         filtro.value = FiltroExtrato()
