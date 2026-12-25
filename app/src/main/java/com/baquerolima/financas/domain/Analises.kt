@@ -24,3 +24,32 @@ fun despesasPorEscopo(gastos: List<GastoPorEscopo>): DespesasPorEscopo {
         pessoalCentavos = totais[Escopo.PESSOAL] ?: 0,
     )
 }
+
+/** Total gasto numa categoria principal e a subcategoria que mais pesou dentro dela. */
+data class DespesasDaCategoria(
+    /** null = despesas sem categoria. */
+    val categoriaId: Long?,
+    val nome: String,
+    val totalCentavos: Long,
+    /** Lançamentos gravados direto na categoria principal contam como "Sem subcategoria". */
+    val maiorSubcategoria: String,
+    val maiorSubcategoriaCentavos: Long,
+)
+
+/**
+ * Soma só os lançamentos de natureza Despesa por categoria principal (subcategoria conta para o pai),
+ * da maior para a menor.
+ *
+ * @param paiDe categoriaId -> id do pai (null se já é principal).
+ * @param nomes categoriaId -> nome.
+ */
+fun despesasPorCategoria(
+    gastos: List<GastoCategorizado>,
+    paiDe: Map<Long, Long?>,
+    nomes: Map<Long, String>,
+): List<DespesasDaCategoria> =
+    agruparPorCategoria(gastos.filter { it.natureza == Natureza.DESPESA }, { it.categoriaId }, { it.valorCentavos }, paiDe, nomes)
+        .map { grupo ->
+            val maior = grupo.subcategorias.maxBy { it.totalCentavos }
+            DespesasDaCategoria(grupo.categoriaId, grupo.nome, grupo.totalCentavos, maior.nome, maior.totalCentavos)
+        }

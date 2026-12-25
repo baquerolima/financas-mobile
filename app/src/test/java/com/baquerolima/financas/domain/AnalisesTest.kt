@@ -30,4 +30,34 @@ class AnalisesTest {
         val r = DespesasPorEscopo(familiaCentavos = 125, pessoalCentavos = 875)
         assertEquals(100, r.percentualFamilia + r.percentualPessoal)
     }
+
+    @Test fun categoriasSomamSubcategoriasEGuardamAMaiorSubcategoria() {
+        val alimentacao = 1L
+        val mercado = 2L
+        val restaurante = 3L
+        val lazer = 4L
+        fun despesa(categoria: Long?, valor: Long) = GastoCategorizado(categoria, Natureza.DESPESA, valor)
+        val r = despesasPorCategoria(
+            listOf(
+                despesa(lazer, 8_000),
+                // O maior lançamento é de Restaurante, mas Mercado soma mais.
+                despesa(restaurante, 30_000),
+                despesa(mercado, 20_000),
+                despesa(mercado, 20_000),
+                despesa(alimentacao, 5_000),
+                despesa(null, 1_000),
+                GastoCategorizado(lazer, Natureza.INVESTIMENTO, 99_000),
+            ),
+            paiDe = mapOf(alimentacao to null, mercado to alimentacao, restaurante to alimentacao, lazer to null),
+            nomes = mapOf(alimentacao to "Alimentação", mercado to "Mercado", restaurante to "Restaurante", lazer to "Lazer"),
+        )
+        assertEquals(
+            listOf(
+                DespesasDaCategoria(alimentacao, "Alimentação", 75_000, "Mercado", 40_000),
+                DespesasDaCategoria(lazer, "Lazer", 8_000, NOME_SEM_SUBCATEGORIA, 8_000),
+            ),
+            r.take(2),
+        )
+        assertEquals(listOf(null to 1_000L), r.drop(2).map { it.categoriaId to it.totalCentavos })
+    }
 }
