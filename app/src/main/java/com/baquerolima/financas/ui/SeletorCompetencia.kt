@@ -6,15 +6,19 @@ import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +32,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.baquerolima.financas.domain.Competencia
@@ -41,6 +48,47 @@ private val MESES = listOf(
 )
 private val ALTURA_ITEM = 44.dp
 private const val ITENS_VISIVEIS = 5
+
+/**
+ * Barra da competência que filtra a tela (início e análises): as setas trocam de mês e o toque no meio
+ * abre as rodas de mês/ano.
+ */
+@Composable
+fun BarraCompetencia(
+    competencia: Competencia,
+    onAnterior: () -> Unit,
+    onProxima: () -> Unit,
+    onEscolher: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onAnterior, modifier = Modifier.semantics { contentDescription = "Competência anterior" }) {
+            Text("‹", style = MaterialTheme.typography.headlineMedium)
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.weight(1f),
+        ) {
+            Column(
+                Modifier
+                    .clickable(onClickLabel = "Escolher competência", role = Role.Button, onClick = onEscolher)
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Competência", style = MaterialTheme.typography.labelMedium)
+                Text(competencia.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+        }
+        IconButton(onClick = onProxima, modifier = Modifier.semantics { contentDescription = "Próxima competência" }) {
+            Text("›", style = MaterialTheme.typography.headlineMedium)
+        }
+    }
+}
 
 /** Diálogo com duas rodas (mês e ano) para escolher a competência, sem dia. */
 @Composable

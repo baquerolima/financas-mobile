@@ -44,8 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -96,6 +94,18 @@ private val IconeEngrenagem: ImageVector = ImageVector.Builder(
     fill = SolidColor(Color.Black),
 ).build()
 
+/** Ícone de gráfico de barras, que abre as análises. */
+private val IconeGrafico: ImageVector = ImageVector.Builder(
+    name = "Grafico",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).addPath(
+    pathData = addPathNodes("M4,10h4v10h-4zM10,4h4v16h-4zM16,13h4v7h-4z"),
+    fill = SolidColor(Color.Black),
+).build()
+
 private val formatoData = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,6 +121,7 @@ fun InicioScreen(
     onConfigurarContas: () -> Unit = {},
     onConfigurarDiaInicio: () -> Unit = {},
     onAbrirBackup: () -> Unit = {},
+    onAbrirAnalises: (Competencia) -> Unit = {},
 ) {
     val app = LocalContext.current.applicationContext as FinancasApp
     val vm: InicioViewModel = viewModel(factory = viewModelFactory { initializer { InicioViewModel(app.repositorio, app.inicioCompetencia.valor) } })
@@ -131,6 +142,9 @@ fun InicioScreen(
             TopAppBar(
                 title = { Text("Finanças") },
                 actions = {
+                    IconButton(onClick = { onAbrirAnalises(estado.competencia) }) {
+                        Icon(IconeGrafico, contentDescription = "Análises de despesas")
+                    }
                     // Configurações ficam escondidas atrás da engrenagem.
                     var configAberta by remember { mutableStateOf(false) }
                     Box {
@@ -428,47 +442,6 @@ fun InicioScreen(
             // Divisor depois da última seção recolhível (abaixo do conteúdo dela quando aberta).
             item(key = "fim_secoes") { HorizontalDivider(Modifier.animateItem().padding(vertical = 8.dp)) }
             item { Spacer(Modifier.height(88.dp)) } // espaço para o botão flutuante não cobrir o último item
-        }
-    }
-}
-
-/**
- * Barra da competência que filtra a tela inicial: as setas trocam de mês e o toque no meio
- * abre as rodas de mês/ano.
- */
-@Composable
-private fun BarraCompetencia(
-    competencia: Competencia,
-    onAnterior: () -> Unit,
-    onProxima: () -> Unit,
-    onEscolher: () -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onAnterior, modifier = Modifier.semantics { contentDescription = "Competência anterior" }) {
-            Text("‹", style = MaterialTheme.typography.headlineMedium)
-        }
-        Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.weight(1f),
-        ) {
-            Column(
-                Modifier
-                    .clickable(onClickLabel = "Escolher competência", role = Role.Button, onClick = onEscolher)
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text("Competência", style = MaterialTheme.typography.labelMedium)
-                Text(competencia.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            }
-        }
-        IconButton(onClick = onProxima, modifier = Modifier.semantics { contentDescription = "Próxima competência" }) {
-            Text("›", style = MaterialTheme.typography.headlineMedium)
         }
     }
 }
