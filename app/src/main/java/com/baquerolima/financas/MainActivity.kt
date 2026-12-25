@@ -13,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.baquerolima.financas.domain.Competencia
+import com.baquerolima.financas.ui.AnalisesScreen
 import com.baquerolima.financas.ui.BackupScreen
 import com.baquerolima.financas.ui.ContasScreen
 import com.baquerolima.financas.ui.DiaInicioScreen
@@ -48,8 +50,11 @@ class MainActivity : ComponentActivity() {
                 var configurandoContas by rememberSaveable { mutableStateOf(false) }
                 var configurandoDiaInicio by rememberSaveable { mutableStateOf(false) }
                 var abrindoBackup by rememberSaveable { mutableStateOf(false) }
+                // Competência (AAAAMM) em que as análises abrem; null = tela fechada.
+                var analisesDe by rememberSaveable { mutableStateOf<Int?>(null) }
                 var avisoSalvo by rememberSaveable { mutableStateOf(false) }
                 val extrato = contaExtrato
+                val analises = analisesDe
                 val fecharCadastro = {
                     cadastrando = false
                     lancamentoEditado = null
@@ -70,6 +75,8 @@ class MainActivity : ComponentActivity() {
                     DiaInicioScreen(onVoltar = { configurandoDiaInicio = false })
                 } else if (abrindoBackup) {
                     BackupScreen(onVoltar = { abrindoBackup = false })
+                } else if (analises != null) {
+                    AnalisesScreen(competenciaInicial = Competencia(analises), onVoltar = { analisesDe = null })
                 } else if (extrato != null) {
                     ExtratoScreen(
                         contaId = extrato,
@@ -87,6 +94,7 @@ class MainActivity : ComponentActivity() {
                         onConfigurarContas = { configurandoContas = true },
                         onConfigurarDiaInicio = { configurandoDiaInicio = true },
                         onAbrirBackup = { abrindoBackup = true },
+                        onAbrirAnalises = { analisesDe = it.aaaamm },
                         onAlternarTema = {
                             temaEscolhido = !escuro
                             preferenciaTema.gravar(!escuro)
