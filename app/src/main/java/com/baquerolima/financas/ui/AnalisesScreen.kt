@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,10 +47,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.baquerolima.financas.FinancasApp
+import com.baquerolima.financas.domain.ComparacaoDespesas
 import com.baquerolima.financas.domain.Competencia
 import com.baquerolima.financas.domain.DespesasDaCategoria
-import com.baquerolima.financas.domain.DespesasPorEscopo
-import com.baquerolima.financas.domain.Escopo
 import com.baquerolima.financas.domain.formatarCentavos
 
 private val ALTURA_MAXIMA_BARRA = 200.dp
@@ -63,8 +63,9 @@ fun AnalisesScreen(competenciaInicial: Competencia, onVoltar: () -> Unit) {
     val vm: AnalisesViewModel = viewModel(factory = viewModelFactory { initializer { AnalisesViewModel(app.repositorio) } })
     val analises by vm.analises.collectAsStateWithLifecycle()
     var aaaamm by rememberSaveable { mutableIntStateOf(competenciaInicial.aaaamm) }
-    // Barra tocada, cujas categorias aparecem embaixo; continua aberta ao trocar de competência.
-    var escopoAberto by rememberSaveable { mutableStateOf<Escopo?>(null) }
+    // Barra tocada em cada gráfico, cujas categorias aparecem embaixo; continua aberta ao trocar de competência.
+    var escopoAberto by rememberSaveable { mutableStateOf<Grupo?>(null) }
+    var recorrenciaAberta by rememberSaveable { mutableStateOf<Grupo?>(null) }
     var escolhendoCompetencia by rememberSaveable { mutableStateOf(false) }
     val competencia = Competencia(aaaamm)
     BackHandler(onBack = onVoltar)
@@ -97,50 +98,77 @@ fun AnalisesScreen(competenciaInicial: Competencia, onVoltar: () -> Unit) {
             // Enquanto o banco não responde, não mostra "nenhuma despesa" à toa.
             analises?.let {
                 val analise = it[competencia] ?: AnaliseCompetencia()
-                CardFamiliaPessoal(
+                Comparacao(
+                    titulo = "Família x Pessoal",
                     despesas = analise.porEscopo,
+                    primeiro = Grupo.FAMILIA,
+                    segundo = Grupo.PESSOAL,
                     competencia = competencia,
                     aberto = escopoAberto,
-                    onTocar = { escopo -> escopoAberto = if (escopoAberto == escopo) null else escopo },
+                    onAbrir = { escopoAberto = it },
                 )
-                escopoAberto?.takeIf { analise.porEscopo.totalCentavos > 0 }?.let { escopo ->
-                    CardCategorias(escopo, analise.categorias[escopo].orEmpty(), competencia)
-                }
+                Comparacao(
+                    titulo = "Recorrentes x Não recorrentes",
+                    despesas = analise.porRecorrencia,
+                    primeiro = Grupo.RECORRENTES,
+                    segundo = Grupo.NAO_RECORRENTES,
+                    competencia = competencia,
+                    aberto = recorrenciaAberta,
+                    onAbrir = { recorrenciaAberta = it },
+                )
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
 }
 
-private fun Escopo.rotulo() = when (this) {
-    Escopo.FAMILIA -> "Família"
-    Escopo.PESSOAL -> "Pessoal"
-}
+/** Cada barra das comparações, com nome e cor fixos (a cor muda de tom no tema escuro). */
+private enum class Grupo(val rotulo: String, private val corClara: Color, private val corEscura: Color) {
+    FAMILIA("Família", Color(0xFF257DE0), Color(0xFF338CED)),
+    PESSOAL("Pessoal", Color(0xFFF47230), Color(0xFFE76624)),
+    RECORRENTES("Recorrentes", Color(0xFF6A4CE2), Color(0xFF9887EF)),
+    NAO_RECORRENTES("Não recorrentes", Color(0xFF00B894), Color(0xFF00A888)),
+    ;
 
-/** Azul para Família e laranja para Pessoal, nas duas partes da página. */
-@Composable
-private fun Escopo.cor(): Color {
-    val escuro = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return when (this) {
-        Escopo.FAMILIA -> if (escuro) Color(0xFF338CED) else Color(0xFF257DE0)
-        Escopo.PESSOAL -> if (escuro) Color(0xFFE76624) else Color(0xFFF47230)
-    }
+    @Composable
+    fun cor(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) corEscura else corClara
 }
 
 /** A cor misturada com o fundo do card: a mesma família, mais fraca. */
 @Composable
 private fun Color.suave(): Color = lerp(CardDefaults.cardColors().containerColor, this, 0.45f)
 
-/** Gráfico de duas barras com as despesas da Família e as Pessoais. Tocar numa barra abre as categorias dela. */
+/** Uma análise: o gráfico de duas barras e, com uma delas tocada, as categorias dessa barra. */
 @Composable
-private fun CardFamiliaPessoal(
-    despesas: DespesasPorEscopo,
+private fun Comparacao(
+    titulo: String,
+    despesas: ComparacaoDespesas,
+    primeiro: Grupo,
+    segundo: Grupo,
     competencia: Competencia,
-    aberto: Escopo?,
-    onTocar: (Escopo) -> Unit,
+    aberto: Grupo?,
+    onAbrir: (Grupo?) -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth().padding(16.dp)) {
+    CardDuasBarras(titulo, despesas, primeiro, segundo, competencia, aberto, onTocar = { onAbrir(if (aberto == it) null else it) })
+    if (aberto != null && despesas.totalCentavos > 0) {
+        val detalhe = if (aberto == primeiro) despesas.primeiro else despesas.segundo
+        CardCategorias(aberto, detalhe.categorias, competencia)
+    }
+}
+
+@Composable
+private fun CardDuasBarras(
+    titulo: String,
+    despesas: ComparacaoDespesas,
+    primeiro: Grupo,
+    segundo: Grupo,
+    competencia: Competencia,
+    aberto: Grupo?,
+    onTocar: (Grupo) -> Unit,
+) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text("Família x Pessoal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (despesas.totalCentavos == 0L) {
                 Text("Nenhuma despesa na competência $competencia.", modifier = Modifier.padding(top = 8.dp))
                 return@Column
@@ -150,13 +178,13 @@ private fun CardFamiliaPessoal(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            val maior = maxOf(despesas.familiaCentavos, despesas.pessoalCentavos)
+            val maior = maxOf(despesas.primeiro.totalCentavos, despesas.segundo.totalCentavos)
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.Bottom) {
-                BarraEscopo(
-                    Escopo.FAMILIA, despesas.familiaCentavos, despesas.percentualFamilia, maior, aberto, onTocar, Modifier.weight(1f),
+                BarraGrupo(
+                    primeiro, despesas.primeiro.totalCentavos, despesas.percentualPrimeiro, maior, aberto, onTocar, Modifier.weight(1f),
                 )
-                BarraEscopo(
-                    Escopo.PESSOAL, despesas.pessoalCentavos, despesas.percentualPessoal, maior, aberto, onTocar, Modifier.weight(1f),
+                BarraGrupo(
+                    segundo, despesas.segundo.totalCentavos, despesas.percentualSegundo, maior, aberto, onTocar, Modifier.weight(1f),
                 )
             }
             Text(
@@ -171,20 +199,20 @@ private fun CardFamiliaPessoal(
 
 /** Uma barra vertical a partir de zero, com valor em cima e nome embaixo; [maiorCentavos] ocupa a altura toda. */
 @Composable
-private fun BarraEscopo(
-    escopo: Escopo,
+private fun BarraGrupo(
+    grupo: Grupo,
     valorCentavos: Long,
     percentual: Int,
     maiorCentavos: Long,
-    aberto: Escopo?,
-    onTocar: (Escopo) -> Unit,
+    aberto: Grupo?,
+    onTocar: (Grupo) -> Unit,
     modifier: Modifier,
 ) {
     val fracao by animateFloatAsState(valorCentavos.toFloat() / maiorCentavos, label = "barra")
     // Com uma barra aberta, a outra enfraquece para mostrar de quem são as categorias embaixo.
-    val cor = if (aberto == null || aberto == escopo) escopo.cor() else escopo.cor().suave()
+    val cor = if (aberto == null || aberto == grupo) grupo.cor() else grupo.cor().suave()
     Column(
-        modifier.selectable(selected = aberto == escopo, role = Role.Button, onClick = { onTocar(escopo) }).padding(vertical = 8.dp),
+        modifier.selectable(selected = aberto == grupo, role = Role.Button, onClick = { onTocar(grupo) }).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(formatarCentavos(valorCentavos), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -197,9 +225,9 @@ private fun BarraEscopo(
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         Text(
-            escopo.rotulo(),
+            grupo.rotulo,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = if (aberto == escopo) FontWeight.Bold else null,
+            fontWeight = if (aberto == grupo) FontWeight.Bold else null,
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
@@ -212,17 +240,17 @@ private fun BarraEscopo(
 
 /** Categorias da barra tocada: cada barra é o total da categoria, com a maior subcategoria dentro, em cor mais forte. */
 @Composable
-private fun CardCategorias(escopo: Escopo, categorias: List<DespesasDaCategoria>, competencia: Competencia) {
-    val cor = escopo.cor()
-    Card(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+private fun CardCategorias(grupo: Grupo, categorias: List<DespesasDaCategoria>, competencia: Competencia) {
+    val cor = grupo.cor()
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                "${escopo.rotulo()} por categoria",
+                "${grupo.rotulo} por categoria",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
             if (categorias.isEmpty()) {
-                Text("Nenhuma despesa ${escopo.rotulo()} na competência $competencia.")
+                Text("${grupo.rotulo}: nenhuma despesa na competência $competencia.")
                 return@Column
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

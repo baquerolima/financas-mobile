@@ -4,31 +4,38 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AnalisesTest {
-    @Test fun somaPorEscopoSoDespesas() {
-        val r = despesasPorEscopo(
+    private fun comparar(primeiro: List<GastoCategorizado>, segundo: List<GastoCategorizado>) =
+        compararDespesas(primeiro, segundo, paiDe = mapOf(1L to null), nomes = mapOf(1L to "Moradia"))
+
+    @Test fun comparaDoisGruposSoComDespesas() {
+        val r = comparar(
             listOf(
-                GastoPorEscopo(Escopo.FAMILIA, Natureza.DESPESA, 30_000),
-                GastoPorEscopo(Escopo.FAMILIA, Natureza.DESPESA, 15_000),
-                GastoPorEscopo(Escopo.PESSOAL, Natureza.DESPESA, 15_000),
-                GastoPorEscopo(Escopo.FAMILIA, Natureza.INVESTIMENTO, 100_000),
-                GastoPorEscopo(Escopo.PESSOAL, Natureza.RENDA, 900_000),
-                GastoPorEscopo(Escopo.PESSOAL, Natureza.TRANSFERENCIA, 50_000),
+                GastoCategorizado(1, Natureza.DESPESA, 30_000),
+                GastoCategorizado(null, Natureza.DESPESA, 15_000),
+                GastoCategorizado(1, Natureza.INVESTIMENTO, 100_000),
+            ),
+            listOf(
+                GastoCategorizado(1, Natureza.DESPESA, 15_000),
+                GastoCategorizado(null, Natureza.RENDA, 900_000),
+                GastoCategorizado(null, Natureza.TRANSFERENCIA, 50_000),
             ),
         )
-        assertEquals(DespesasPorEscopo(familiaCentavos = 45_000, pessoalCentavos = 15_000), r)
+        assertEquals(45_000L to 15_000L, r.primeiro.totalCentavos to r.segundo.totalCentavos)
         assertEquals(60_000L, r.totalCentavos)
-        assertEquals(75 to 25, r.percentualFamilia to r.percentualPessoal)
+        assertEquals(75 to 25, r.percentualPrimeiro to r.percentualSegundo)
+        assertEquals(listOf("Moradia" to 30_000L, NOME_SEM_CATEGORIA to 15_000L), r.primeiro.categorias.map { it.nome to it.totalCentavos })
+        assertEquals(listOf("Moradia" to 15_000L), r.segundo.categorias.map { it.nome to it.totalCentavos })
     }
 
     @Test fun semDespesasFicaZerado() {
-        val r = despesasPorEscopo(listOf(GastoPorEscopo(Escopo.PESSOAL, Natureza.RENDA, 100)))
-        assertEquals(DespesasPorEscopo(0, 0), r)
-        assertEquals(0 to 0, r.percentualFamilia to r.percentualPessoal)
+        val r = comparar(emptyList(), listOf(GastoCategorizado(null, Natureza.RENDA, 100)))
+        assertEquals(ComparacaoDespesas(), r)
+        assertEquals(0 to 0, r.percentualPrimeiro to r.percentualSegundo)
     }
 
     @Test fun percentuaisArredondadosSomamCem() {
-        val r = DespesasPorEscopo(familiaCentavos = 125, pessoalCentavos = 875)
-        assertEquals(100, r.percentualFamilia + r.percentualPessoal)
+        val r = ComparacaoDespesas(DespesasDoGrupo(125), DespesasDoGrupo(875))
+        assertEquals(100, r.percentualPrimeiro + r.percentualSegundo)
     }
 
     @Test fun categoriasSomamSubcategoriasEGuardamAMaiorSubcategoria() {
