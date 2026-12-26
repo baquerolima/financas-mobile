@@ -1,28 +1,39 @@
 package com.baquerolima.financas.domain
 
-/** Lançamento reduzido ao que importa para a análise Família x Pessoal. */
-data class GastoPorEscopo(val escopo: Escopo, val natureza: Natureza, val valorCentavos: Long)
+/** Despesas de um lado da comparação (uma barra): o total e o detalhe por categoria, da maior para a menor. */
+data class DespesasDoGrupo(val totalCentavos: Long = 0, val categorias: List<DespesasDaCategoria> = emptyList())
 
-/** Total das despesas da Família e das Pessoais. */
-data class DespesasPorEscopo(val familiaCentavos: Long = 0, val pessoalCentavos: Long = 0) {
-    val totalCentavos: Long get() = familiaCentavos + pessoalCentavos
+/** Despesas divididas em dois grupos que se completam, como Família e Pessoal ou recorrentes e não recorrentes. */
+data class ComparacaoDespesas(
+    val primeiro: DespesasDoGrupo = DespesasDoGrupo(),
+    val segundo: DespesasDoGrupo = DespesasDoGrupo(),
+) {
+    val totalCentavos: Long get() = primeiro.totalCentavos + segundo.totalCentavos
 
-    /** Parte da Família no total, de 0 a 100; a Pessoal é o que falta, para as duas sempre somarem 100. */
-    val percentualFamilia: Int
-        get() = if (totalCentavos == 0L) 0 else Math.round(familiaCentavos * 100.0 / totalCentavos).toInt()
-    val percentualPessoal: Int get() = if (totalCentavos == 0L) 0 else 100 - percentualFamilia
+    /** Parte do primeiro grupo no total, de 0 a 100; o segundo é o que falta, para os dois sempre somarem 100. */
+    val percentualPrimeiro: Int
+        get() = if (totalCentavos == 0L) 0 else Math.round(primeiro.totalCentavos * 100.0 / totalCentavos).toInt()
+    val percentualSegundo: Int get() = if (totalCentavos == 0L) 0 else 100 - percentualPrimeiro
 }
 
-/** Soma só os lançamentos de natureza Despesa; renda, investimento e transferência ficam de fora. */
-fun despesasPorEscopo(gastos: List<GastoPorEscopo>): DespesasPorEscopo {
-    val totais = gastos
-        .filter { it.natureza == Natureza.DESPESA }
-        .groupingBy { it.escopo }
-        .fold(0L) { soma, g -> soma + g.valorCentavos }
-    return DespesasPorEscopo(
-        familiaCentavos = totais[Escopo.FAMILIA] ?: 0,
-        pessoalCentavos = totais[Escopo.PESSOAL] ?: 0,
-    )
+/**
+ * Compara as despesas de dois grupos de lançamentos. Soma só os de natureza Despesa; renda,
+ * investimento e transferência ficam de fora.
+ *
+ * @param paiDe categoriaId -> id do pai (null se já é principal).
+ * @param nomes categoriaId -> nome.
+ */
+fun compararDespesas(
+    primeiro: List<GastoCategorizado>,
+    segundo: List<GastoCategorizado>,
+    paiDe: Map<Long, Long?>,
+    nomes: Map<Long, String>,
+): ComparacaoDespesas {
+    fun grupo(gastos: List<GastoCategorizado>): DespesasDoGrupo {
+        val categorias = despesasPorCategoria(gastos, paiDe, nomes)
+        return DespesasDoGrupo(categorias.sumOf { it.totalCentavos }, categorias)
+    }
+    return ComparacaoDespesas(grupo(primeiro), grupo(segundo))
 }
 
 /** Total gasto numa categoria principal e a subcategoria que mais pesou dentro dela. */
